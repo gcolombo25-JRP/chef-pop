@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>스냅팝 90 (SNAPPOP 90) - 시험판</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      background: #090b14;
+      color: #fff;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      max-height: 840px;
+      background: linear-gradient(180deg, #11162b 0%, #0b0e1c 100%);
+      border-radius: 16px;
+      box-shadow: 0 0 40px rgba(0, 210, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 2px solid #1e2749;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .app-shell.fever {
+      border-color: #ff2e93;
+      box-shadow: 0 0 35px rgba(255, 46, 147, 0.55), inset 0 0 25px rgba(255, 215, 0, 0.2);
+    }
+    @media (max-width: 460px) {
+      .app-shell {
+        max-height: 100dvh;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+      }
+    }
+
+    /* 상단 HUD */
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(10, 14, 28, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      z-index: 5;
+    }
+    .hud-box {
+      display: flex;
+      flex-direction: column;
+    }
+    .hud-label {
+      font-size: 10px;
+      color: #8b9bb4;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .hud-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .timer-box {
+      align-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .timer-val {
+      font-size: 20px;
+      font-weight: 900;
+      color: #00e5ff;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-val.urgent {
+      color: #ff3b5c;
+      animation: pulse 0.6s infinite alternate;
+    }
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.12); }
+    }
+
+    /* 캔버스 영역 */
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* 상단 플로팅 배너 (피버 / 추월 알림) */
+    .banner-toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: linear-gradient(90deg, #ff2e93, #ff8a00);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      padding: 6px 16px;
+      border-radius: 20px;
+      box-shadow: 0 4px 15px rgba(255, 46, 147, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      white-space: nowrap;
+      z-index: 10;
+    }
+    .banner-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 하단 아이템 & 게이지 바 */
+    .hud-bottom {
+      padding: 8px 14px 12px;
+      background: rgba(10, 14, 28, 0.92);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 5;
+    }
+    .gauge-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gauge-text {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #a3b3cc;
+      font-weight: 700;
+    }
+    .gauge-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #1c233d;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .gauge-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00e5ff, #00ff9d);
+      border-radius: 6px;
+      transition: width 0.2s ease-out;
+    }
+
+    .item-slots {
+      display: flex;
+      gap: 8px;
+    }
+    .item-slot {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #171e36;
+      border: 2px dashed #2e3b66;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-size: 22px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .item-slot.filled {
+      border-style: solid;
+      border-color: #00e5ff;
+      background: rgba(0, 229, 255, 0.12);
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+    }
+    .item-slot.filled:active {
+      transform: scale(0.9);
+    }
+    .item-slot-tag {
+      position: absolute;
+      bottom: -4px;
+      font-size: 9px;
+      background: #00e5ff;
+      color: #000;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    /* 시작 / 종료 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 11, 22, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+      text-align: center;
+      z-index: 20;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+    .title-badge {
+      font-size: 12px;
+      font-weight: 800;
+      color: #00e5ff;
+      background: rgba(0, 229, 255, 0.12);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+    }
+    .game-title {
+      font-size: 36px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #fff 20%, #00e5ff 60%, #ff2e93 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+      letter-spacing: -1px;
+    }
+    .game-sub {
+      font-size: 14px;
+      color: #9aa8c7;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    .rule-card {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: left;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.65;
+      margin-bottom: 24px;
+    }
+    .rule-card strong {
+      color: #fff;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(90deg, #00c6ff, #0072ff);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 114, 255, 0.45);
+      transition: transform 0.1s;
+    }
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+    .result-score {
+      font-size: 44px;
+      font-weight: 900;
+      color: #ffd700;
+      margin: 8px 0;
+    }
+    .new-record {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ff2e93;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- 상단 HUD -->
+    <div class="hud-top">
+      <div class="hud-box">
+        <span class="hud-label">SCORE <span id="comboBadge" style="color:#ff2e93;"></span></span>
+        <span class="hud-val" id="scoreVal">0</span>
+      </div>
+      <div class="hud-box timer-box">
+        <span class="timer-val" id="timerVal">01:30</span>
+      </div>
+      <div class="hud-box" style="text-align: right;">
+        <span class="hud-label" id="targetLabel">🎯 목표 15,000</span>
+        <span class="hud-val" id="bestVal" style="color:#ffd700;">0</span>
+      </div>
+    </div>
+
+    <!-- 게임 캔버스 -->
+    <div class="canvas-wrap">
+      <div class="banner-toast" id="bannerToast">🔥 피버 타임! 점수 2배!</div>
+      <canvas id="gameCanvas" width="400" height="600"></canvas>
+    </div>
+
+    <!-- 하단 아이템 바 -->
+    <div class="hud-bottom">
+      <div class="gauge-wrap">
+        <div class="gauge-text">
+          <span>⚡ 아이템 충전</span>
+          <span id="gaugePct">0%</span>
+        </div>
+        <div class="gauge-bar-bg">
+          <div class="gauge-bar-fill" id="gaugeFill"></div>
+        </div>
+      </div>
+      <div class="item-slots">
+        <div class="item-slot" id="slot0" onclick="useItemSlot(0)"></div>
+        <div class="item-slot" id="slot1" onclick="useItemSlot(1)"></div>
+      </div>
+    </div>
+
+    <!-- 시작 화면 -->
+    <div class="overlay" id="startOverlay">
+      <div class="title-badge">개인 플레이어 시험판 (v1.0)</div>
+      <h1 class="game-title">스냅팝 90</h1>
+      <p class="game-sub">90초 동안 구슬을 터뜨리고 떨어뜨려<br>최고 기록에 도전하세요!</p>
+      <div class="rule-card">
+        • <strong>조준/발사</strong>: 드래그로 조준하고 떼면 발사! (발사대 터치 시 구슬 교체)<br>
+        • <strong>공중 낙하</strong>: 천장과 끊긴 구슬을 떨어뜨리면 <strong>2.5배 점수!</strong><br>
+        • <strong>피버 모드</strong>: 연속 4콤보 달성 시 8초간 <strong>점수 2배 + 2단 반사선</strong><br>
+        • <strong>아이템</strong>: 하단 슬롯 터치 시 💣폭탄 / 🌈무지개 / ⚡레이저 장착
+      </div>
+      <button class="btn-primary" onclick="startGame()">게임 시작하기</button>
+    </div>
+
+    <!-- 결과 화면 -->
+    <div class="overlay hidden" id="endOverlay">
+      <div class="title-badge" id="endReason">TIME UP!</div>
+      <h2 style="font-size: 22px; font-weight: 800;">최종 점수</h2>
+      <div class="result-score" id="finalScore">0</div>
+      <div class="new-record" id="newRecordMsg"></div>
+      <div class="rule-card" id="endStats" style="text-align:center;"></div>
+      <button class="btn-primary" onclick="startGame()">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 시드 기반 난수 생성기 (Mulberry32) - 추후 단톡방 공정 대결용
+    // ==========================================
+    function createSeededRNG(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // ==========================================
+    // 2. Web Audio API 합성 효과음 (외부 파일 불필요)
+    // ==========================================
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, type, duration, vol = 0.12, slideFreq = null) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideFreq) {
+        osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const sfx = {
+      shoot: () => playTone(320, 'triangle', 0.1, 0.1, 640),
+      bounce: () => playTone(480, 'sine', 0.05, 0.06, 300),
+      pop: (combo) => playTone(440 + Math.min(combo, 8) * 60, 'sine', 0.14, 0.13, 880),
+      drop: () => playTone(660, 'triangle', 0.22, 0.14, 1100),
+      bomb: () => playTone(140, 'sawtooth', 0.35, 0.18, 40),
+      laser: () => playTone(900, 'sawtooth', 0.25, 0.14, 220),
+      fever: () => {
+        playTone(523, 'triangle', 0.12, 0.14);
+        setTimeout(() => playTone(659, 'triangle', 0.12, 0.14), 80);
+        setTimeout(() => playTone(784, 'triangle', 0.22, 0.16), 160);
+      },
+      swap: () => playTone(520, 'sine', 0.07, 0.08, 620),
+    };
+
+    // ==========================================
+    // 3. 게임 상수 및 상태 변수
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 400;
+    const H = 600;
+    const R = 25; // 구슬 반지름 (8열 = 16 * R = 400)
+    const ROW_H = R * Math.sqrt(3);
+    const LAUNCHER_X = W / 2;
+    const LAUNCHER_Y = H - 46;
+    const DEADLINE_Y = LAUNCHER_Y - 46;
+
+    const COLORS = [
+      { id: 0, fill: '#ff3b5c', glow: '#ff758f' }, // 네온 레드
+      { id: 1, fill: '#00e5ff', glow: '#80f3ff' }, // 네온 시안
+      { id: 2, fill: '#00ff87', glow: '#80ffc4' }, // 네온 그린
+      { id: 3, fill: '#ffd700', glow: '#ffea75' }, // 네온 골드
+      { id: 4, fill: '#b537ff', glow: '#d896ff' }, // 네온 퍼플
+    ];
+
+    const ITEM_TYPES = [
+      { type: 'bomb', icon: '💣', label: '폭탄' },
+      { type: 'rainbow', icon: '🌈', label: '무지개' },
+      { type: 'laser', icon: '⚡', label: '레이저' },
+    ];
+
+    let rng = createSeededRNG(Date.now());
+    let state = 'idle'; // idle | playing | ended
+    let grid = []; // grid[r][c] = { color } or null
+    let ceilingY = 0;
+    let shotCount = 0;
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('snappop_best') || '0', 10);
+    let targetMockScore = 15000;
+    let passedTarget = false;
+
+    let timeLeft = 90;
+    let combo = 0;
+    let feverTimer = 0;
+    let gauge = 0; // 0 ~ 15
+    let items = [null, null];
+
+    let currentBall = null; // { color, itemType }
+    let nextBall = null;
+    let projectile = null;  // { x, y, vx, vy, color, itemType, trail }
+
+    let aimAngle = -Math.PI / 2;
+    let isAiming = false;
+    let shakeTime = 0;
+
+    let fallingBalls = [];
+    let particles = [];
+    let popups = [];
+    let stats = { popped: 0, dropped: 0, maxCombo: 0 };
+
+    // ==========================================
+    // 4. 그리드 유틸리티
+    // ==========================================
+    function colsInRow(r) {
+      return r % 2 === 0 ? 8 : 7;
+    }
+
+    function gridToPixel(r, c) {
+      const offsetX = r % 2 === 1 ? R : 0;
+      const x = R + c * (R * 2) + offsetX;
+      const y = ceilingY + R + r * ROW_H;
+      return { x, y };
+    }
+
+    function getNeighbors(r, c) {
+      const evenOffsets = [
+        [0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]
+      ];
+      const oddOffsets = [
+        [0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]
+      ];
+      const offsets = r % 2 === 0 ? evenOffsets : oddOffsets;
+      const list = [];
+      for (const [dr, dc] of offsets) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < 16 && nc >= 0 && nc < colsInRow(nr)) {
+          list.push([nr, nc]);
+        }
+      }
+      return list;
+    }
+
+    function ensureRow(r) {
+      while (grid.length <= r) {
+        const idx = grid.length;
+        grid.push(new Array(colsInRow(idx)).fill(null));
+      }
+    }
+
+    function pickActiveColor() {
+      const present = new Set();
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid[r].length; c++) {
+          if (grid[r][c]) present.add(grid[r][c].color);
+        }
+      }
+      const arr = present.size > 0 ? Array.from(present) : [0, 1, 2, 3, 4];
+      return arr[Math.floor(rng() * arr.length)];
+    }
+
+    // ==========================================
+    // 5. 게임 초기화 및 시작
+    // ==========================================
+    function startGame() {
+      initAudio();
+      rng = createSeededRNG(Date.now());
+      grid = [];
+      for (let r = 0; r < 5; r++) {
+        ensureRow(r);
+        for (let c = 0; c < colsInRow(r); c++) {
+          // 초반부터 약간의 빈틈과 군집을 만들어 손맛 유도
+          grid[r][c] = { color: Math.floor(rng() * COLORS.length) };
+        }
+      }
+      ceilingY = 0;
+      shotCount = 0;
+      score = 0;
+      passedTarget = score > targetMockScore;
+      timeLeft = 90;
+      combo = 0;
+      feverTimer = 0;
+      gauge = 0;
+      items = [null, null];
+      fallingBalls = [];
+      particles = [];
+      popups = [];
+      projectile = null;
+      stats = { popped: 0, dropped: 0, maxCombo: 0 };
+
+      currentBall = { color: pickActiveColor(), itemType: null };
+      nextBall = { color: pickActiveColor(), itemType: null };
+      state = 'playing';
+
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('endOverlay').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('fever');
+      updateHUD();
+    }
+
+    function endGame(reason) {
+      state = 'ended';
+      document.getElementById('appShell').classList.remove('fever');
+      document.getElementById('endReason').textContent = reason;
+      document.getElementById('finalScore').textContent = score.toLocaleString();
+
+      let recMsg = '';
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('snappop_best', String(bestScore));
+        recMsg = '🎉 NEW BEST! 최고 기록을 경신했습니다!';
+      } else {
+        recMsg = `최고 기록: ${bestScore.toLocaleString()}점`;
+      }
+      document.getElementById('newRecordMsg').textContent = recMsg;
+      document.getElementById('endStats').innerHTML =
+        `터뜨린 구슬: <strong>${stats.popped}개</strong> &nbsp;|&nbsp; 추락 보너스: <strong>${stats.dropped}개</strong><br>최대 연속 콤보: <strong>${stats.maxCombo} COMBO</strong>`;
+      document.getElementById('endOverlay').classList.remove('hidden');
+      updateHUD();
+    }
+
+    // ==========================================
+    // 6. HUD & 아이템 슬롯 UI
+    // ==========================================
+    function showToast(msg) {
+      const el = document.getElementById('bannerToast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    function updateHUD() {
+      document.getElementById('scoreVal').textContent = score.toLocaleString();
+      document.getElementById('bestVal').textContent = bestScore.toLocaleString();
+      document.getElementById('comboBadge').textContent = combo >= 2 ? `🔥 ${combo} COMBO` : '';
+
+      const sec = Math.max(0, Math.ceil(timeLeft));
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      const timerEl = document.getElementById('timerVal');
+      timerEl.textContent = `${m}:${s}`;
+      timerEl.classList.toggle('urgent', sec <= 10 && state === 'playing');
+
+      const pct = Math.min(100, Math.round((gauge / 15) * 100));
+      document.getElementById('gaugePct').textContent = `${pct}%`;
+      document.getElementById('gaugeFill').style.width = `${pct}%`;
+
+      for (let i = 0; i < 2; i++) {
+        const slot = document.getElementById(`slot${i}`);
+        const item = items[i];
+        if (item) {
+          slot.classList.add('filled');
+          slot.innerHTML = `${item.icon}<span class="item-slot-tag">${item.label}</span>`;
+        } else {
+          slot.classList.remove('filled');
+          slot.innerHTML = '';
+        }
+      }
+    }
+
+    window.useItemSlot = function (idx) {
+      if (state !== 'playing' || projectile) return;
+      const item = items[idx];
+      if (!item || currentBall.itemType) return;
+      items[idx] = null;
+      currentBall.itemType = item.type;
+      sfx.swap();
+      updateHUD();
+    };
+
+    function addScore(pts, x, y, label = '') {
+      const mult = feverTimer > 0 ? 2 : 1;
+      const finalPts = pts * mult;
+      score += finalPts;
+      popups.push({
+        x, y,
+        text: `${label ? label + ' ' : ''}+${finalPts.toLocaleString()}`,
+        life: 1.0,
+        color: feverTimer > 0 ? '#ff2e93' : '#ffd700'
+      });
+
+      if (!passedTarget && score > targetMockScore) {
+        passedTarget = true;
+        showToast('👑 목표 15,000점 추월 완료!');
+      }
+    }
+
+    // ==========================================
+    // 7. 입력 (마우스 & 터치 통합)
+    // ==========================================
+    function getCanvasPos(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    function updateAim(pos) {
+      const dx = pos.x - LAUNCHER_X;
+      const dy = pos.y - LAUNCHER_Y;
+      // 발사대 아래쪽으로 25px 이상 내리면 조준 취소
+      if (dy > 25) {
+        isAiming = false;
+        return;
+      }
+      isAiming = true;
+      let angle = Math.atan2(dy, dx);
+      // 각도 제한 (12도 ~ 168도 위쪽)
+      const minA = -Math.PI + 0.21;
+      const maxA = -0.21;
+      if (angle > 0) {
+        angle = dx >= 0 ? maxA : minA;
+      } else {
+        angle = Math.max(minA, Math.min(maxA, angle));
+      }
+      aimAngle = angle;
+    }
+
+    function fireBubble() {
+      if (!isAiming || state !== 'playing' || projectile) return;
+      isAiming = false;
+      const speed = 980;
+      projectile = {
+        x: LAUNCHER_X,
+        y: LAUNCHER_Y,
+        vx: Math.cos(aimAngle) * speed,
+        vy: Math.sin(aimAngle) * speed,
+        color: currentBall.color,
+        itemType: currentBall.itemType,
+        trail: []
+      };
+      sfx.shoot();
+
+      currentBall = nextBall;
+      nextBall = { color: pickActiveColor(), itemType: null };
+    }
+
+    function handlePointerDown(clientX, clientY) {
+      if (state !== 'playing' || projectile) return;
+      initAudio();
+      const pos = getCanvasPos(clientX, clientY);
+      // 발사대 근처 클릭 시 구슬 교체(Swap)
+      const distLauncher = Math.hypot(pos.x - LAUNCHER_X, pos.y - LAUNCHER_Y);
+      if (distLauncher < 36 && !currentBall.itemType) {
+        const tmp = currentBall;
+        currentBall = nextBall;
+        nextBall = tmp;
+        sfx.swap();
+        return;
+      }
+      updateAim(pos);
+    }
+
+    canvas.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => {
+      if (isAiming) updateAim(getCanvasPos(e.clientX, e.clientY));
+    });
+    window.addEventListener('mouseup', () => {
+      if (isAiming) fireBubble();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      handlePointerDown(t.clientX, t.clientY);
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (isAiming) {
+        const t = e.touches[0];
+        updateAim(getCanvasPos(t.clientX, t.clientY));
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchend', () => {
+      if (isAiming) fireBubble();
+    });
+
+    // ==========================================
+    // 8. 매칭, 특수 탄환, 부유 낙하 로직
+    // ==========================================
+    function spawnParticles(x, y, colorHex, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 80 + Math.random() * 200;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          r: 2.5 + Math.random() * 3.5,
+          color: colorHex,
+          life: 1.0
+        });
+      }
+    }
+
+    function popCells(cells, isBomb = false) {
+      if (cells.length === 0) return;
+      for (const [r, c] of cells) {
+        const cell = grid[r][c];
+        if (!cell) continue;
+        const { x, y } = gridToPixel(r, c);
+        spawnParticles(x, y, COLORS[cell.color].fill, isBomb ? 14 : 9);
+        grid[r][c] = null;
+        stats.popped++;
+      }
+
+      // 아이템 게이지 충전
+      gauge += cells.length;
+      while (gauge >= 15) {
+        gauge -= 15;
+        const emptyIdx = items.indexOf(null);
+        if (emptyIdx !== -1) {
+          items[emptyIdx] = ITEM_TYPES[Math.floor(rng() * ITEM_TYPES.length)];
+          showToast(`🎁 아이템 획득: ${items[emptyIdx].icon} ${items[emptyIdx].label}!`);
+        }
+      }
+    }
+
+    function dropFloatingBubbles() {
+      const visited = new Set();
+      const queue = [];
+
+      // 0행(천장)에 붙은 모든 구슬에서 BFS 시작
+      if (grid.length > 0) {
+        for (let c = 0; c < colsInRow(0); c++) {
+          if (grid[0][c]) {
+            const key = `0,${c}`;
+            visited.add(key);
+            queue.push([0, c]);
+          }
+        }
+      }
+
+      let head = 0;
+      while (head < queue.length) {
+        const [r, c] = queue[head++];
+        for (const [nr, nc] of getNeighbors(r, c)) {
+          const key = `${nr},${nc}`;
+          if (!visited.has(key) && grid[nr]?.[nc]) {
+            visited.add(key);
+            queue.push([nr, nc]);
+          }
+        }
+      }
+
+      // 방문되지 않은 고립 구슬들 전부 낙하
+      let dropCount = 0;
+      let sumX = 0, sumY = 0;
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid[r].length; c++) {
+          if (grid[r][c] && !visited.has(`${r},${c}`)) {
+            const { x, y } = gridToPixel(r, c);
+            fallingBalls.push({
+              x, y,
+              vx: (Math.random() - 0.5) * 120,
+              vy: -60 - Math.random() * 80,
+              color: grid[r][c].color
+            });
+            grid[r][c] = null;
+            dropCount++;
+            sumX += x;
+            sumY += y;
+          }
+        }
+      }
+
+      if (dropCount > 0) {
+        stats.dropped += dropCount;
+        sfx.drop();
+        addScore(dropCount * 250, sumX / dropCount, sumY / dropCount, `낙하 ${dropCount}개!`);
+        // 대량 낙하 시 +3초 타임 보너스
+        if (dropCount >= 8) {
+          timeLeft += 3;
+          showToast('⏳ 대량 낙하! +3초 보너스!');
+        }
+      }
+    }
+
+    function findBestSnapCell(px, py) {
+      let best = null;
+      let bestDist = Infinity;
+      const maxRow = Math.min(15, grid.length + 1);
+      for (let r = 0; r < maxRow; r++) {
+        const cols = colsInRow(r);
+        for (let c = 0; c < cols; c++) {
+          if (grid[r]?.[c]) continue;
+          // 0행이거나 기존 구슬과 인접해야 유효한 착지 칸
+          let hasAnchor = r === 0;
+          if (!hasAnchor) {
+            for (const [nr, nc] of getNeighbors(r, c)) {
+              if (grid[nr]?.[nc]) { hasAnchor = true; break; }
+            }
+          }
+          if (!hasAnchor) continue;
+          const { x, y } = gridToPixel(r, c);
+          const d = Math.hypot(px - x, py - y);
+          if (d < bestDist) {
+            bestDist = d;
+            best = [r, c];
+          }
+        }
+      }
+      return best;
+    }
+
+    function getSameColorCluster(startR, startC, targetColor) {
+      const visited = new Set([`${startR},${startC}`]);
+      const queue = [[startR, startC]];
+      const cluster = [[startR, startC]];
+      let head = 0;
+      while (head < queue.length) {
+        const [r, c] = queue[head++];
+        for (const [nr, nc] of getNeighbors(r, c)) {
+          const key = `${nr},${nc}`;
+          if (!visited.has(key) && grid[nr]?.[nc]?.color === targetColor) {
+            visited.add(key);
+            queue.push([nr, nc]);
+            cluster.push([nr, nc]);
+          }
+        }
+      }
+      return cluster;
+    }
+
+    function handleLanding(px, py, color, itemType) {
+      const cellPos = findBestSnapCell(px, py);
+      if (!cellPos) {
+        endGame('GAME OVER');
+        return;
+      }
+      const [r, c] = cellPos;
+      ensureRow(r);
+      grid[r][c] = { color };
+      const { x, y } = gridToPixel(r, c);
+
+      let poppedAnything = false;
+
+      if (itemType === 'bomb') {
+        const toDestroy = [];
+        for (let rr = 0; rr < grid.length; rr++) {
+          for (let cc = 0; cc < grid[rr].length; cc++) {
+            if (!grid[rr][cc]) continue;
+            const p = gridToPixel(rr, cc);
+            if (Math.hypot(p.x - x, p.y - y) <= R * 2.65) {
+              toDestroy.push([rr, cc]);
+            }
+          }
+        }
+        popCells(toDestroy, true);
+        sfx.bomb();
+        shakeTime = 0.18;
+        addScore(toDestroy.length * 120, x, y, '💣 BOOM!');
+        poppedAnything = true;
+      } else if (itemType === 'rainbow') {
+        let bestCluster = [[r, c]];
+        for (let colId = 0; colId < COLORS.length; colId++) {
+          const cl = getSameColorCluster(r, c, colId);
+          if (cl.length > bestCluster.length) bestCluster = cl;
+        }
+        if (bestCluster.length >= 3) {
+          popCells(bestCluster);
+          sfx.pop(combo + 1);
+          shakeTime = 0.08;
+          addScore(bestCluster.length * 100, x, y, '🌈');
+          poppedAnything = true;
+        } else {
+          // 주변에 매칭될 게 없으면 인접 색으로 정착
+          const nbs = getNeighbors(r, c);
+          for (const [nr, nc] of nbs) {
+            if (grid[nr]?.[nc]) {
+              grid[r][c].color = grid[nr][nc].color;
+              break;
+            }
+          }
+        }
+      } else {
+        const cluster = getSameColorCluster(r, c, color);
+        if (cluster.length >= 3) {
+          popCells(cluster);
+          sfx.pop(combo + 1);
+          shakeTime = 0.06;
+          addScore(cluster.length * 100, x, y);
+          poppedAnything = true;
+        }
+      }
+
+      if (poppedAnything) {
+        combo++;
+        if (combo > stats.maxCombo) stats.maxCombo = combo;
+        if (combo >= 2) {
+          addScore(combo * 50, x, y - 22, `${combo}콤보`);
+        }
+        if (combo === 4 && feverTimer <= 0) {
+          feverTimer = 8.0;
+          document.getElementById('appShell').classList.add('fever');
+          showToast('🔥 피버 타임! 8초간 점수 2배!');
+          sfx.fever();
+        }
+        dropFloatingBubbles();
+      } else {
+        combo = 0;
+      }
+
+      // 6샷마다 천장 하강 압박 (콤보 성공 시엔 하강 압박 1회 완화 효과)
+      shotCount++;
+      if (shotCount % 6 === 0) {
+        ceilingY += 22;
+      }
+
+      // 데드라인 체크
+      for (let rr = 0; rr < grid.length; rr++) {
+        for (let cc = 0; cc < grid[rr].length; cc++) {
+          if (grid[rr][cc]) {
+            const pos = gridToPixel(rr, cc);
+            if (pos.y + R >= DEADLINE_Y) {
+              endGame('데드라인 도달!');
+              return;
+            }
+          }
+        }
+      }
+
+      // 모든 구슬 클리어 시 새 웨이브 생성 + 보너스!
+      let anyLeft = false;
+      for (let rr = 0; rr < grid.length; rr++) {
+        if (grid[rr].some(Boolean)) { anyLeft = true; break; }
+      }
+      if (!anyLeft) {
+        addScore(3000, W / 2, H / 2, '✨ ALL CLEAR!');
+        ceilingY = 0;
+        for (let rr = 0; rr < 4; rr++) {
+          ensureRow(rr);
+          for (let cc = 0; cc < colsInRow(rr); cc++) {
+            grid[rr][cc] = { color: Math.floor(rng() * COLORS.length) };
+          }
+        }
+      }
+      updateHUD();
+    }
+
+    // ==========================================
+    // 9. 메인 게임 루프 (Update & Draw)
+    // ==========================================
+    let lastTime = performance.now();
+
+    function update(dt) {
+      if (state !== 'playing') return;
+
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        endGame('TIME UP!');
+        return;
+      }
+
+      if (feverTimer > 0) {
+        feverTimer -= dt;
+        if (feverTimer <= 0) {
+          feverTimer = 0;
+          document.getElementById('appShell').classList.remove('fever');
+        }
+      }
+
+      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+      // 발사체 이동 (서브스텝으로 터널링 방지)
+      if (projectile) {
+        const steps = 4;
+        const subDt = dt / steps;
+        for (let s = 0; s < steps; s++) {
+          if (!projectile) break;
+          projectile.x += projectile.vx * subDt;
+          projectile.y += projectile.vy * subDt;
+
+          // 좌우 벽 반사
+          if (projectile.x <= R) {
+            projectile.x = R;
+            projectile.vx = Math.abs(projectile.vx);
+            sfx.bounce();
+          } else if (projectile.x >= W - R) {
+            projectile.x = W - R;
+            projectile.vx = -Math.abs(projectile.vx);
+            sfx.bounce();
+          }
+
+          // 관통 레이저 특수 처리
+          if (projectile.itemType === 'laser') {
+            for (let r = 0; r < grid.length; r++) {
+              for (let c = 0; c < grid[r].length; c++) {
+                if (!grid[r][c]) continue;
+                const p = gridToPixel(r, c);
+                if (Math.hypot(projectile.x - p.x, projectile.y - p.y) < R * 1.8) {
+                  popCells([[r, c]]);
+                  addScore(150, p.x, p.y, '⚡');
+                  sfx.laser();
+                }
+              }
+            }
+            if (projectile.y <= ceilingY + R) {
+              combo++;
+              dropFloatingBubbles();
+              projectile = null;
+              updateHUD();
+              break;
+            }
+            continue;
+          }
+
+          // 천장 충돌
+          if (projectile.y <= ceilingY + R) {
+            const p = projectile;
+            projectile = null;
+            handleLanding(p.x, p.y, p.color, p.itemType);
+            break;
+          }
+
+          // 기존 구슬과 충돌 검사
+          let hit = false;
+          for (let r = 0; r < grid.length; r++) {
+            for (let c = 0; c < grid[r].length; c++) {
+              if (!grid[r][c]) continue;
+              const p = gridToPixel(r, c);
+              if (Math.hypot(projectile.x - p.x, projectile.y - p.y) < R * 1.82) {
+                hit = true;
+                break;
+              }
+            }
+            if (hit) break;
+          }
+
+          if (hit) {
+            const p = projectile;
+            projectile = null;
+            handleLanding(p.x, p.y, p.color, p.itemType);
+            break;
+          }
+        }
+      }
+
+      // 떨어지는 구슬 물리
+      for (let i = fallingBalls.length - 1; i >= 0; i--) {
+        const b = fallingBalls[i];
+        b.vy += 900 * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y > H + R) fallingBalls.splice(i, 1);
+      }
+
+      // 파티클
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 2.2;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // 점수 팝업
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.y -= 45 * dt;
+        p.life -= dt * 1.2;
+        if (p.life <= 0) popups.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawBubble(x, y, colorId, itemType = null, scale = 1) {
+      const r = (R - 1.5) * scale;
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (itemType === 'rainbow') {
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(0.3, '#ff2e93');
+        grad.addColorStop(0.6, '#ffd700');
+        grad.addColorStop(1, '#00e5ff');
+        ctx.fillStyle = grad;
+      } else if (itemType === 'bomb') {
+        ctx.fillStyle = '#222';
+      } else if (itemType === 'laser') {
+        ctx.fillStyle = '#00e5ff';
+      } else {
+        const col = COLORS[colorId];
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.35, col.glow);
+        grad.addColorStop(1, col.fill);
+        ctx.fillStyle = grad;
+      }
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 광택 하이라이트
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.32, r * 0.28, r * 0.16, -Math.PI / 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (itemType) {
+        ctx.font = `${Math.round(r * 1.1)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const icon = itemType === 'bomb' ? '💣' : itemType === 'rainbow' ? '🌈' : '⚡';
+        ctx.fillText(icon, 0, 1);
+      }
+      ctx.restore();
+    }
+
+    function drawAimLine() {
+      if (!isAiming || projectile) return;
+      ctx.save();
+      ctx.strokeStyle = feverTimer > 0 ? 'rgba(255, 46, 147, 0.85)' : 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+
+      let x = LAUNCHER_X;
+      let y = LAUNCHER_Y;
+      let dx = Math.cos(aimAngle);
+      let dy = Math.sin(aimAngle);
+      ctx.moveTo(x, y);
+
+      const maxLen = feverTimer > 0 ? 750 : 420;
+      let remaining = maxLen;
+      let bounces = 0;
+      const maxBounces = feverTimer > 0 ? 2 : 1;
+
+      while (remaining > 0 && bounces <= maxBounces) {
+        const step = 8;
+        x += dx * step;
+        y += dy * step;
+        remaining -= step;
+
+        if (x <= R) {
+          x = R;
+          dx = Math.abs(dx);
+          bounces++;
+          ctx.lineTo(x, y);
+        } else if (x >= W - R) {
+          x = W - R;
+          dx = -Math.abs(dx);
+          bounces++;
+          ctx.lineTo(x, y);
+        }
+        if (y <= ceilingY + R) break;
+      }
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.save();
+      if (shakeTime > 0) {
+        const mag = 5;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+      ctx.clearRect(0, 0, W, H);
+
+      // 천장 막대
+      if (ceilingY > 0) {
+        ctx.fillStyle = 'rgba(255, 46, 147, 0.15)';
+        ctx.fillRect(0, 0, W, ceilingY);
+      }
+      ctx.strokeStyle = '#ff2e93';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, ceilingY);
+      ctx.lineTo(W, ceilingY);
+      ctx.stroke();
+
+      // 데드라인
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 59, 92, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, DEADLINE_Y);
+      ctx.lineTo(W, DEADLINE_Y);
+      ctx.stroke();
+      ctx.restore();
+
+      // 그리드 구슬 그리기
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid[r].length; c++) {
+          const cell = grid[r][c];
+          if (!cell) continue;
+          const { x, y } = gridToPixel(r, c);
+          drawBubble(x, y, cell.color);
+        }
+      }
+
+      // 떨어지는 구슬
+      for (const b of fallingBalls) {
+        drawBubble(b.x, b.y, b.color);
+      }
+
+      // 조준선
+      drawAimLine();
+
+      // 발사대 베이스 (오리지널 네온 링)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(LAUNCHER_X, LAUNCHER_Y, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 현재 구슬 & 다음 구슬
+      if (currentBall && !projectile) {
+        drawBubble(LAUNCHER_X, LAUNCHER_Y, currentBall.color, currentBall.itemType);
+      }
+      if (nextBall) {
+        drawBubble(LAUNCHER_X - 58, LAUNCHER_Y + 6, nextBall.color, nextBall.itemType, 0.65);
+        ctx.fillStyle = '#8b9bb4';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SWAP', LAUNCHER_X - 58, LAUNCHER_Y + 32);
+      }
+
+      // 날아가는 탄환
+      if (projectile) {
+        drawBubble(projectile.x, projectile.y, projectile.color, projectile.itemType);
+      }
+
+      // 파티클
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 점수 팝업
+      for (const p of popups) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.font = '900 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#151c38" />
+      <stop offset="100%" stop-color="#090b14" />
+    </linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff7b3b" />
+      <stop offset="50%" stop-color="#d9480f" />
+      <stop offset="100%" stop-color="#7a1f08" />
+    </linearGradient>
+    <radialGradient id="bubble" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="65%" stop-color="#00e5ff" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#8cf4ff" stop-opacity="0.85" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <!-- Floating Vinyl Bubble -->
+  <circle cx="256" cy="178" r="106" fill="url(#bubble)" stroke="#8cf4ff" stroke-width="8" />
+  <!-- Cute Red Chili inside -->
+  <path d="M236 134 C290 138 302 192 314 234 C318 250 296 248 276 240 C226 220 198 178 214 142 Z" fill="#ff3b5c" />
+  <ellipse cx="225" cy="136" rx="22" ry="13" transform="rotate(-22 225 136)" fill="#2ee57a" />
+  <path d="M196 130 A 78 78 0 0 1 245 98" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.75" />
+  <!-- Simmering Chef Pot -->
+  <ellipse cx="256" cy="336" rx="140" ry="26" fill="#ffd43b" stroke="#f1f3f5" stroke-width="8" />
+  <path d="M116 336 Q114 434 176 436 L336 436 Q398 434 396 336 A140 26 0 0 1 116 336 Z" fill="url(#pot)" />
+  <path d="M116 336 A140 26 0 0 0 396 336" fill="none" stroke="#f1f3f5" stroke-width="9" />
+  <path d="M110 358 A24 24 0 0 1 110 398" fill="none" stroke="#ced4da" stroke-width="12" stroke-linecap="round" />
+  <path d="M402 358 A24 24 0 0 0 402 398" fill="none" stroke="#ced4da" stroke-width="12" stroke-linecap="round" />
+</svg>

@@ -1,0 +1,777 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100dvh;
+  background: #090b14;
+  color: #fff;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  height: 100dvh;
+  max-height: 840px;
+  background: linear-gradient(180deg, #11162b 0%, #0b0e1c 100%);
+  border-radius: 16px;
+  box-shadow: 0 0 40px rgba(0, 210, 255, 0.15);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid #1e2749;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.app-shell.fever {
+  border-color: #ff2e93;
+  box-shadow:
+    0 0 35px rgba(255, 46, 147, 0.55),
+    inset 0 0 25px rgba(255, 215, 0, 0.2);
+}
+
+.app-shell.urgent {
+  border-color: #ff3b5c;
+  animation: shellUrgentPulse 0.9s infinite alternate;
+}
+
+.app-shell.critical {
+  border-color: #ff1e42;
+  animation: shellUrgentPulse 0.42s infinite alternate;
+}
+
+@keyframes shellUrgentPulse {
+  from {
+    box-shadow: 0 0 22px rgba(255, 59, 92, 0.35);
+  }
+  to {
+    box-shadow:
+      0 0 46px rgba(255, 30, 66, 0.78),
+      inset 0 0 24px rgba(255, 59, 92, 0.25);
+  }
+}
+
+@media (max-width: 480px) {
+  .app-shell {
+    max-width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    border-bottom: none;
+  }
+
+  .hud-top {
+    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .hud-bottom {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .start-overlay {
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .hud-val {
+    font-size: 16px;
+  }
+
+  .timer-val {
+    font-size: 17px;
+  }
+
+  .timer-box {
+    padding: 3px 9px;
+  }
+
+  .audio-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+
+  .recipe-bar {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .recipe-name {
+    font-size: 11px;
+  }
+}
+
+/* 상단 HUD */
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: rgba(10, 14, 28, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  z-index: 5;
+}
+
+.hud-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud-box-right {
+  text-align: right;
+}
+
+.hud-label {
+  font-size: 10px;
+  color: #8b9bb4;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.combo-badge {
+  color: #ff2e93;
+  margin-left: 4px;
+}
+
+.hint-badge {
+  color: #74c0fc;
+  margin-left: 4px;
+  font-weight: 800;
+}
+
+.hud-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-val-best {
+  color: #ffd700;
+}
+
+.hud-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audio-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 13px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.15s, border-color 0.15s;
+  position: relative;
+}
+
+.audio-btn:active {
+  transform: scale(0.9);
+}
+
+.audio-btn.muted {
+  opacity: 0.45;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.audio-btn.muted::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 2px;
+  background: #ff3b5c;
+  transform: rotate(-45deg);
+  border-radius: 2px;
+}
+
+.timer-box {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.timer-box.urgent {
+  border-color: rgba(255, 59, 92, 0.65);
+  background: rgba(255, 59, 92, 0.16);
+}
+
+.timer-box.critical {
+  border-color: #ff2a55;
+  background: rgba(255, 30, 66, 0.3);
+  box-shadow: 0 0 14px rgba(255, 42, 85, 0.55);
+}
+
+.timer-val {
+  font-size: 20px;
+  font-weight: 900;
+  color: #00e5ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-val.urgent {
+  color: #ff3b5c;
+  animation: pulse 0.55s infinite alternate;
+}
+
+.timer-val.critical {
+  color: #fff;
+  text-shadow: 0 0 10px #ff2a55;
+  animation: pulse 0.28s infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+/* 상단 레시피 주문서 바 */
+.recipe-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(25, 32, 62, 0.94), rgba(18, 23, 46, 0.94));
+  border-bottom: 1px solid rgba(255, 212, 59, 0.2);
+  min-height: 36px;
+  z-index: 5;
+  transition: background 0.25s, box-shadow 0.25s;
+}
+
+.recipe-bar.celebrate {
+  background: linear-gradient(90deg, rgba(255, 169, 25, 0.28), rgba(255, 46, 147, 0.28));
+  box-shadow: inset 0 0 18px rgba(255, 215, 0, 0.35);
+}
+
+.recipe-bar-idle {
+  justify-content: center;
+}
+
+.recipe-idle-text {
+  font-size: 11px;
+  color: #a3b3cc;
+  font-weight: 700;
+}
+
+.recipe-title-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.recipe-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.recipe-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.recipe-bonus {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffd43b;
+  background: rgba(255, 212, 59, 0.14);
+  border: 1px solid rgba(255, 212, 59, 0.35);
+  padding: 1px 5px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-bonus-extra {
+  font-size: 9px;
+  font-weight: 900;
+  color: #ff85c0;
+  background: rgba(255, 46, 147, 0.18);
+  border: 1px solid rgba(255, 46, 147, 0.45);
+  padding: 1px 4px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.recipe-chips {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.recipe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  white-space: nowrap;
+}
+
+.recipe-chip.done {
+  background: rgba(0, 230, 118, 0.18);
+  color: #8cffc7;
+  box-shadow: 0 0 8px rgba(0, 230, 118, 0.28);
+}
+
+.recipe-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.recipe-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+/* 캔버스 영역 */
+.canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.game-canvas {
+  width: min(100cqw, calc(100cqh * 2 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 2));
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* 상단 플로팅 배너 (피버 / 추월 알림) */
+.banner-toast {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: linear-gradient(90deg, #ff2e93, #ff8a00);
+  color: #fff;
+  font-weight: 900;
+  font-size: 14px;
+  padding: 6px 16px;
+  border-radius: 20px;
+  box-shadow: 0 4px 15px rgba(255, 46, 147, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  white-space: nowrap;
+  z-index: 10;
+}
+
+.banner-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 하단 아이템 & 게이지 바 */
+.hud-bottom {
+  padding: 8px 14px 12px;
+  background: rgba(10, 14, 28, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 5;
+}
+
+.gauge-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gauge-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #a3b3cc;
+  font-weight: 700;
+}
+
+.gauge-bar-bg {
+  width: 100%;
+  height: 10px;
+  background: #1c233d;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.gauge-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #00e5ff, #00ff9d);
+  border-radius: 6px;
+  transition: width 0.2s ease-out;
+}
+
+.item-slots {
+  display: flex;
+  gap: 8px;
+}
+
+.item-slot {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #171e36;
+  border: 2px dashed #2e3b66;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.2s, background 0.2s;
+  position: relative;
+}
+
+.item-slot:disabled {
+  cursor: default;
+}
+
+.item-slot.filled {
+  border-style: solid;
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+}
+
+.item-slot.filled:active {
+  transform: scale(0.9);
+}
+
+.item-slot-tag {
+  position: absolute;
+  bottom: -4px;
+  font-size: 9px;
+  background: #00e5ff;
+  color: #000;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  line-height: 1.1;
+}
+
+/* 시작 / 종료 오버레이 */
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 11, 22, 0.9);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 20px 22px;
+  text-align: center;
+  z-index: 20;
+}
+
+.start-overlay {
+  justify-content: flex-start;
+  padding-top: 18px;
+}
+
+.title-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-bottom: 8px;
+}
+
+.game-title {
+  font-size: 32px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #fff 20%, #00e5ff 60%, #ff2e93 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 6px;
+  letter-spacing: -1px;
+}
+
+.game-sub {
+  font-size: 13px;
+  color: #9aa8c7;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.end-heading {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.rule-card {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.55;
+  margin-bottom: 12px;
+}
+
+.rule-card-compact {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+/* 초기 화면 레시피 도감 카드 */
+.recipe-book {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 21, 42, 0.86);
+  border: 1px solid rgba(255, 212, 59, 0.25);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.recipe-book-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.recipe-book-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffd43b;
+}
+
+.recipe-book-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8b9bb4;
+}
+
+.ingredient-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 2px 6px;
+}
+
+.recipe-book-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.recipe-book-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.recipe-book-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+}
+
+.recipe-book-list::-webkit-scrollbar-thumb {
+  background: rgba(0, 229, 255, 0.35);
+  border-radius: 4px;
+}
+
+.recipe-book-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+
+.recipe-book-dish {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.recipe-book-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.recipe-book-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.recipe-book-pts {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-book-combo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.combo-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.combo-plus {
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.combo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+
+.rule-card-center {
+  text-align: center;
+}
+
+.rule-card strong {
+  color: #fff;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 16px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(90deg, #00c6ff, #0072ff);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 114, 255, 0.45);
+  transition: transform 0.1s;
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+.result-score {
+  font-size: 44px;
+  font-weight: 900;
+  color: #ffd700;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.new-record {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ff2e93;
+  margin-bottom: 16px;
+}

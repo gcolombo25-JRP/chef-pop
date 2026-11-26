@@ -1,0 +1,20 @@
+{
+  "name": "스냅팝 90 - 셰프팝 한식 레시피",
+  "short_name": "스냅팝 90",
+  "description": "90초 동안 8가지 한식 재료를 터뜨려 냄비에 레시피를 완성하는 아케이드 퍼즐 게임",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090b14",
+  "theme_color": "#090b14",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1237 @@
+import { SoundManager, type AudioPrefs } from './audio';
+import type { BgmMode } from './bgm';
+import {
+  ALL_CLEAR_RESPAWN_ROWS,
+  BEST_SCORE_STORAGE_KEY,
+  BUBBLE_RADIUS,
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  CEILING_DROP_STEP,
+  COLORS,
+  CRITICAL_TIME_SEC,
+  DEADLINE_Y,
+  FEVER_COMBO_TRIGGER,
+  FEVER_DURATION_SEC,
+  GAME_DURATION_SEC,
+  GAUGE_MAX,
+  HINT_DROUGHT_SEC_TRIGGER,
+  HINT_MISS_STREAK_TRIGGER,
+  HINT_SCORE_MULTIPLIER,
+  INITIAL_ROWS,
+  ITEM_TYPES,
+  LAUNCHER_X,
+  LAUNCHER_Y,
+  MASS_DROP_BONUS_THRESHOLD,
+  MASS_DROP_TIME_BONUS_SEC,
+  POT_GRAVITY,
+  POT_RIM_Y,
+  POT_WIDTH,
+  POT_X,
+  PROJECTILE_SPEED,
+  PROJECTILE_SUBSTEPS,
+  RECIPE_COMPLETE_BONUS_RATE,
+  SHOTS_PER_CEILING_DROP,
+  SWAP_PREVIEW_X,
+  SWAP_PREVIEW_Y,
+  TARGET_MOCK_SCORE,
+  URGENT_TIME_SEC,
+} from './constants';
+import {
+  colsInRow,
+  ensureRow,
+  findBestSnapCell,
+  findConnectedToCeiling,
+  findMatchingClustersOfAtLeast,
+  getNeighbors,
+  getSameColorCluster,
+  gridToPixel,
+  pickActiveColor,
+} from './grid';
+import { pickNextRecipe } from './recipes';
+import { drawGame } from './renderer';
+import { createSeededRNG } from './rng';
+import type {
+  Ball,
+  CellCoord,
+  EndSummary,
+  FallingBall,
+  FallingKind,
+  GameState,
+  GameStats,
+  Grid,
+  HudSnapshot,
+  ItemDef,
+  ItemType,
+  Particle,
+  Point,
+  Projectile,
+  RecipeDef,
+  RecipeSnapshot,
+  RenderScene,
+  ScorePopup,
+  SteamPuff,
+} from './types';
+
+export interface EngineCallbacks {
+  onHudChange: (snapshot: HudSnapshot) => void;
+  onToast: (message: string) => void;
+}
+
+const SINK_DURATION_SEC = 0.14;
+
+function loadBestScore(): number {
+  try {
+    const raw = window.localStorage.getItem(BEST_SCORE_STORAGE_KEY);
+    const parsed = Number.parseInt(raw || '0', 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestScore(value: number): void {
+  try {
+    window.localStorage.setItem(BEST_SCORE_STORAGE_KEY, String(value));
+  } catch {
+    // localStorage unavailable (private browsing / quota)
+  }
+}
+
+export class ChefPopEngine {
+  private readonly sfx = new SoundManager();
+  private callbacks: EngineCallbacks;
+
+  private rng: () => number = createSeededRNG(Date.now());
+  private state: GameState = 'idle';
+  private grid: Grid = [];
+  private ceilingY = 0;
+  private shotCount = 0;
+  private score = 0;
+  private bestScore = loadBestScore();
+  private passedTarget = false;
+
+  private timeLeft = GAME_DURATION_SEC;
+  private combo = 0;
+  private feverTimer = 0;
+  private gauge = 0;
+  private items: [ItemDef | null, ItemDef | null] = [null, null];
+
+  private currentBall: Ball | null = null;
+  private nextBall: Ball | null = null;
+  private projectile: Projectile | null = null;
+
+  private aimAngle = -Math.PI / 2;
+  private isAiming = false;
+  private shakeTime = 0;
+
+  private fallingBalls: FallingBall[] = [];
+  private particles: Particle[] = [];
+  private steamPuffs: SteamPuff[] = [];
+  private popups: ScorePopup[] = [];
+  private stats: GameStats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+  private endSummary: EndSummary | null = null;
+
+  private currentRecipe: RecipeDef | null = null;
+  private recipeProgress: Map<number, number> = new Map();
+  private justCompletedName: string | null = null;
+  private recipeFlashTimer = 0;
+
+  private potBounce = 0;
+  private potCount = 0;
+  private steamCooldown = 0;
+  private elapsedTime = 0;
+  private lastUrgentTickSec = URGENT_TIME_SEC + 1;
+  private warned20s = false;
+  private warned10s = false;
+  private urgentPulse = 0;
+  private lastBgmMode: BgmMode = 'normal';
+
+  private hintActive = false;
+  private missStreak = 0;
+  private noScoreTimer = 0;
+  private highlightedCells: Set<string> = new Set();
+  private loadPulse = 0;
+
+  private lastHudKey = '';
+
+  constructor(callbacks: EngineCallbacks) {
+    this.callbacks = callbacks;
+  }
+
+  public setCallbacks(callbacks: EngineCallbacks): void {
+    this.callbacks = callbacks;
+  }
+
+  public getAudioPrefs(): AudioPrefs {
+    return this.sfx.getPrefs();
+  }
+
+  public setBgmMuted(muted: boolean): void {
+    this.sfx.init();
+    this.sfx.setBgmMuted(muted);
+  }
+
+  public setSfxMuted(muted: boolean): void {
+    this.sfx.init();
+    this.sfx.setSfxMuted(muted);
+  }
+
+  public dispose(): void {
+    this.sfx.dispose();
+  }
+
+  private buildRecipeSnapshot(): RecipeSnapshot | null {
+    if (!this.currentRecipe) return null;
+    return {
+      id: this.currentRecipe.id,
+      name: this.currentRecipe.name,
+      icon: this.currentRecipe.icon,
+      bonusScore: this.currentRecipe.bonusScore,
+      completedCount: this.stats.recipesCompleted,
+      justCompletedName: this.recipeFlashTimer > 0 ? this.justCompletedName : null,
+      items: this.currentRecipe.requirements.map((req) => {
+        const col = COLORS[req.colorId] ?? COLORS[0];
+        return {
+          colorId: req.colorId,
+          name: col.name,
+          fill: col.fill,
+          current: Math.min(req.count, this.recipeProgress.get(req.colorId) ?? 0),
+          required: req.count,
+        };
+      }),
+    };
+  }
+
+  public getHudSnapshot(): HudSnapshot {
+    const timeLeftSec = Math.max(0, Math.ceil(this.timeLeft));
+    return {
+      state: this.state,
+      score: this.score,
+      bestScore: this.bestScore,
+      targetScore: TARGET_MOCK_SCORE,
+      combo: this.combo,
+      timeLeftSec,
+      isUrgent: timeLeftSec <= URGENT_TIME_SEC && this.state === 'playing',
+      isCritical: timeLeftSec <= CRITICAL_TIME_SEC && this.state === 'playing',
+      isFever: this.feverTimer > 0 && this.state === 'playing',
+      hintActive: this.hintActive && this.state === 'playing',
+      gaugePct: Math.min(100, Math.round((this.gauge / GAUGE_MAX) * 100)),
+      items: [this.items[0], this.items[1]],
+      recipe: this.buildRecipeSnapshot(),
+      endSummary: this.endSummary,
+    };
+  }
+
+  private emitHudIfChanged(force = false): void {
+    const snap = this.getHudSnapshot();
+    const recipeKey = snap.recipe
+      ? `${snap.recipe.id}:${snap.recipe.completedCount}:${snap.recipe.justCompletedName ?? ''}:${snap.recipe.items.map((it) => it.current).join(',')}`
+      : '-';
+    const key = [
+      snap.state,
+      snap.score,
+      snap.bestScore,
+      snap.combo,
+      snap.timeLeftSec,
+      snap.isUrgent ? 1 : 0,
+      snap.isCritical ? 1 : 0,
+      snap.isFever ? 1 : 0,
+      snap.hintActive ? 1 : 0,
+      snap.gaugePct,
+      snap.items[0]?.type ?? '-',
+      snap.items[1]?.type ?? '-',
+      recipeKey,
+      snap.endSummary ? snap.endSummary.reason : '-',
+    ].join('|');
+
+    if (force || key !== this.lastHudKey) {
+      this.lastHudKey = key;
+      this.callbacks.onHudChange(snap);
+    }
+  }
+
+  private activateHint(): void {
+    if (this.hintActive || this.state !== 'playing') return;
+    this.hintActive = true;
+    this.refreshHighlightedCells(true);
+    this.callbacks.onToast('💡 조준 힌트 발동! 반짝이는 볼 명중 시 점수 60%');
+    this.emitHudIfChanged();
+  }
+
+  private clearHintAfterScore(): void {
+    this.missStreak = 0;
+    this.noScoreTimer = 0;
+    if (this.hintActive) {
+      this.hintActive = false;
+      this.highlightedCells = new Set();
+    }
+  }
+
+  private refreshHighlightedCells(triggerPulse = false): void {
+    if (!this.hintActive || this.state !== 'playing' || this.projectile || !this.currentBall) {
+      this.highlightedCells = new Set();
+      return;
+    }
+
+    const itemType = this.currentBall.itemType;
+    if (itemType === 'bomb' || itemType === 'laser') {
+      this.highlightedCells = new Set();
+      return;
+    }
+
+    const targetColor = itemType === 'rainbow' ? null : this.currentBall.color;
+    this.highlightedCells = findMatchingClustersOfAtLeast(this.grid, targetColor, 2);
+
+    if (triggerPulse && this.highlightedCells.size > 0) {
+      this.loadPulse = 1.0;
+    }
+  }
+
+  private getPresentColors(): Set<number> {
+    const present = new Set<number>();
+    for (let r = 0; r < this.grid.length; r++) {
+      for (let c = 0; c < this.grid[r].length; c++) {
+        const cell = this.grid[r][c];
+        if (cell) present.add(cell.color);
+      }
+    }
+    return present;
+  }
+
+  /**
+   * 8종 재료 환경에서도 초반부터 시원한 매칭 손맛이 나도록
+   * 인접 셀(왼쪽/위쪽) 색상을 일정 확률(35%)로 이어 붙여 자연스러운 2+ 군집을 유도한다.
+   */
+  private fillRowsClustered(rowCount: number): void {
+    this.grid = [];
+    for (let r = 0; r < rowCount; r++) {
+      ensureRow(this.grid, r);
+      for (let c = 0; c < colsInRow(r); c++) {
+        const neighborColors: number[] = [];
+        if (c > 0 && this.grid[r][c - 1]) {
+          neighborColors.push(this.grid[r][c - 1]!.color);
+        }
+        if (r > 0) {
+          for (const [nr, nc] of getNeighbors(r, c)) {
+            if (nr < r && this.grid[nr]?.[nc]) {
+              neighborColors.push(this.grid[nr][nc]!.color);
+            }
+          }
+        }
+
+        let color: number;
+        if (neighborColors.length > 0 && this.rng() < 0.36) {
+          color = neighborColors[Math.floor(this.rng() * neighborColors.length)];
+        } else {
+          color = Math.floor(this.rng() * COLORS.length);
+        }
+        this.grid[r][c] = { color };
+      }
+    }
+  }
+
+  public startGame(seed: number = Date.now()): void {
+    this.sfx.init();
+    this.rng = createSeededRNG(seed);
+    this.fillRowsClustered(INITIAL_ROWS);
+
+    this.ceilingY = 0;
+    this.shotCount = 0;
+    this.score = 0;
+    this.passedTarget = this.score > TARGET_MOCK_SCORE;
+    this.timeLeft = GAME_DURATION_SEC;
+    this.combo = 0;
+    this.feverTimer = 0;
+    this.gauge = 0;
+    this.items = [null, null];
+    this.fallingBalls = [];
+    this.particles = [];
+    this.steamPuffs = [];
+    this.popups = [];
+    this.projectile = null;
+    this.isAiming = false;
+    this.aimAngle = -Math.PI / 2;
+    this.shakeTime = 0;
+    this.potBounce = 0;
+    this.potCount = 0;
+    this.steamCooldown = 0;
+    this.lastUrgentTickSec = URGENT_TIME_SEC + 1;
+    this.warned20s = false;
+    this.warned10s = false;
+    this.urgentPulse = 0;
+    this.lastBgmMode = 'normal';
+    this.hintActive = false;
+    this.missStreak = 0;
+    this.noScoreTimer = 0;
+    this.highlightedCells = new Set();
+    this.loadPulse = 0;
+    this.stats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+    this.endSummary = null;
+
+    this.currentRecipe = pickNextRecipe(0, null, this.rng, this.getPresentColors());
+    this.recipeProgress = new Map();
+    this.justCompletedName = null;
+    this.recipeFlashTimer = 0;
+
+    this.currentBall = { color: pickActiveColor(this.grid, this.rng), itemType: null };
+    this.nextBall = { color: pickActiveColor(this.grid, this.rng), itemType: null };
+    this.state = 'playing';
+
+    this.sfx.startBgm();
+    this.emitHudIfChanged(true);
+  }
+
+  private endGame(reason: string): void {
+    this.state = 'ended';
+    this.feverTimer = 0;
+    this.isAiming = false;
+    this.hintActive = false;
+    this.highlightedCells = new Set();
+    this.loadPulse = 0;
+    this.urgentPulse = 0;
+    this.sfx.stopBgm();
+    this.sfx.cancelSpeech();
+
+    const isNewRecord = this.score > this.bestScore;
+    if (isNewRecord) {
+      this.bestScore = this.score;
+      saveBestScore(this.bestScore);
+    }
+
+    this.sfx.gameOver(isNewRecord);
+
+    this.endSummary = {
+      reason,
+      finalScore: this.score,
+      bestScore: this.bestScore,
+      isNewRecord,
+      stats: { ...this.stats },
+    };
+
+    this.emitHudIfChanged(true);
+  }
+
+  public useItemSlot(idx: 0 | 1): void {
+    if (this.state !== 'playing' || this.projectile) return;
+    const item = this.items[idx];
+    if (!item || !this.currentBall || this.currentBall.itemType) return;
+    this.items[idx] = null;
+    this.currentBall.itemType = item.type;
+    this.refreshHighlightedCells(true);
+    this.sfx.itemEquip();
+    this.emitHudIfChanged(true);
+  }
+
+  public handlePointerDown(pos: Point): void {
+    if (this.state !== 'playing' || this.projectile) return;
+    this.sfx.init();
+
+    // 발사대 또는 SWAP 미리보기 클릭 시 구슬 교체(Swap)
+    const distLauncher = Math.hypot(pos.x - LAUNCHER_X, pos.y - LAUNCHER_Y);
+    const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - SWAP_PREVIEW_Y);
+    if (
+      (distLauncher < 36 || distSwapPreview < 26) &&
+      this.currentBall &&
+      this.nextBall &&
+      !this.currentBall.itemType
+    ) {
+      const tmp = this.currentBall;
+      this.currentBall = this.nextBall;
+      this.nextBall = tmp;
+      this.refreshHighlightedCells(true);
+      this.sfx.swap();
+      return;
+    }
+
+    this.updateAim(pos);
+  }
+
+  public handlePointerMove(pos: Point): void {
+    if (this.isAiming) {
+      this.updateAim(pos);
+    }
+  }
+
+  public handlePointerUp(): void {
+    if (this.isAiming) {
+      this.fireBubble();
+    }
+  }
+
+  public cancelAim(): void {
+    this.isAiming = false;
+  }
+
+  private updateAim(pos: Point): void {
+    const dx = pos.x - LAUNCHER_X;
+    const dy = pos.y - LAUNCHER_Y;
+
+    // 발사대 아래쪽으로 25px 이상 내리면 조준 취소
+    if (dy > 25) {
+      this.isAiming = false;
+      return;
+    }
+
+    this.isAiming = true;
+    let angle = Math.atan2(dy, dx);
+    // 각도 제한 (12도 ~ 168도 위쪽)
+    const minA = -Math.PI + 0.21;
+    const maxA = -0.21;
+    if (angle > 0) {
+      angle = dx >= 0 ? maxA : minA;
+    } else {
+      angle = Math.max(minA, Math.min(maxA, angle));
+    }
+    this.aimAngle = angle;
+  }
+
+  private fireBubble(): void {
+    if (!this.isAiming || this.state !== 'playing' || this.projectile || !this.currentBall) {
+      return;
+    }
+
+    this.isAiming = false;
+    const shotHintKeys = this.hintActive ? new Set(this.highlightedCells) : new Set<string>();
+    this.projectile = {
+      x: LAUNCHER_X,
+      y: LAUNCHER_Y,
+      vx: Math.cos(this.aimAngle) * PROJECTILE_SPEED,
+      vy: Math.sin(this.aimAngle) * PROJECTILE_SPEED,
+      color: this.currentBall.color,
+      itemType: this.currentBall.itemType,
+      trail: [],
+      hintKeys: shotHintKeys,
+    };
+    this.sfx.shoot();
+
+    this.currentBall = this.nextBall;
+    this.nextBall = { color: pickActiveColor(this.grid, this.rng), itemType: null };
+    this.refreshHighlightedCells(false);
+  }
+
+  private addScore(pts: number, x: number, y: number, label = '', scoreScale = 1): void {
+    const mult = this.feverTimer > 0 ? 2 : 1;
+    const finalPts = Math.round(pts * mult * scoreScale);
+    this.score += finalPts;
+    this.popups.push({
+      x,
+      y,
+      text: `${label ? `${label} ` : ''}+${finalPts.toLocaleString()}`,
+      life: 1.0,
+      color: scoreScale < 1 ? '#74c0fc' : this.feverTimer > 0 ? '#ff2e93' : '#ffd700',
+    });
+
+    if (!this.passedTarget && this.score > TARGET_MOCK_SCORE) {
+      this.passedTarget = true;
+      this.callbacks.onToast(`👑 목표 ${TARGET_MOCK_SCORE.toLocaleString()}점 추월 완료!`);
+    }
+  }
+
+  private spawnParticles(x: number, y: number, colorHex: string, count = 10): void {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 80 + Math.random() * 200;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 2.5 + Math.random() * 3.5,
+        color: colorHex,
+        life: 1.0,
+      });
+    }
+  }
+
+  private spawnPotSplash(x: number, y: number, accentHex: string, count = 7): void {
+    for (let i = 0; i < count; i++) {
+      // 냄비 입구에서 위로 튀어 오르는 국물 물보라
+      const angle = -Math.PI * (0.2 + Math.random() * 0.6);
+      const speed = 75 + Math.random() * 125;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 16,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 2.2 + Math.random() * 2.8,
+        color: i % 2 === 0 ? '#ffb74d' : accentHex,
+        life: 0.85,
+      });
+    }
+  }
+
+  private spawnSteamPuff(x = POT_X + (Math.random() - 0.5) * (POT_WIDTH * 0.55), boost = false): void {
+    const maxLife = boost ? 0.9 + Math.random() * 0.45 : 1.15 + Math.random() * 0.55;
+    this.steamPuffs.push({
+      x,
+      y: POT_RIM_Y - 2,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -(boost ? 38 + Math.random() * 28 : 22 + Math.random() * 18),
+      r: boost ? 7 + Math.random() * 5 : 5 + Math.random() * 4,
+      life: maxLife,
+      maxLife,
+    });
+  }
+
+  /**
+   * 완성품 또는 분리된 재료를 포물선 궤적으로 하단 냄비 입구 속으로 낙하시킨다.
+   */
+  private spawnFallingToPot(
+    x: number,
+    y: number,
+    color: number,
+    kind: FallingKind,
+    countsForRecipe = false,
+  ): void {
+    const targetX = POT_X + (Math.random() - 0.5) * (POT_WIDTH * 0.44);
+    const targetY = POT_RIM_Y + 4;
+    const dist = Math.hypot(targetX - x, targetY - y);
+    const flightDuration =
+      Math.max(0.46, Math.min(0.86, 0.38 + dist / 920)) + Math.random() * 0.08;
+
+    const vx = (targetX - x) / flightDuration;
+    const vy = (targetY - y - 0.5 * POT_GRAVITY * flightDuration * flightDuration) / flightDuration;
+
+    this.fallingBalls.push({
+      x,
+      y,
+      vx,
+      vy,
+      color,
+      kind,
+      countsForRecipe,
+      rotation: (Math.random() - 0.5) * 0.4,
+      vRot: (Math.random() > 0.5 ? 1 : -1) * (3.5 + Math.random() * 3.5),
+      elapsed: 0,
+      flightDuration,
+      splashed: false,
+    });
+  }
+
+  /**
+   * 냄비에 들어간 재료(매칭/낙하 횟수 기준)를 현재 레시피에 반영하고,
+   * 모든 재료를 모으면 대량 보너스 + 요리 완성 팡파르·음성을 실행한다.
+   */
+  private applyRecipeIngredient(colorId: number): void {
+    if (!this.currentRecipe || this.state !== 'playing') return;
+
+    const req = this.currentRecipe.requirements.find((r) => r.colorId === colorId);
+    if (!req) return;
+
+    const cur = this.recipeProgress.get(colorId) ?? 0;
+    if (cur >= req.count) return;
+
+    this.recipeProgress.set(colorId, cur + 1);
+
+    const allDone = this.currentRecipe.requirements.every(
+      (r) => (this.recipeProgress.get(r.colorId) ?? 0) >= r.count,
+    );
+
+    if (allDone) {
+      const completed = this.currentRecipe;
+      this.stats.recipesCompleted++;
+      this.potBounce = 1.35;
+      this.shakeTime = 0.14;
+
+      // 제시된 요리 완성 시 기본 점수 + 50% 추가 보너스 + 폭죽 + 팡파르 + 귀여운 한국어 음성
+      const extra50Bonus = Math.round(completed.bonusScore * RECIPE_COMPLETE_BONUS_RATE);
+      const totalReward = completed.bonusScore + extra50Bonus;
+
+      this.addScore(
+        totalReward,
+        POT_X,
+        POT_RIM_Y - 28,
+        `${completed.icon} ${completed.name} +50%!`,
+        1,
+      );
+      this.sfx.recipeComplete();
+      this.sfx.speakIngredient(`짜잔! ${completed.name} 완성!`, true, true);
+      this.callbacks.onToast(
+        `${completed.icon} ${completed.name} 완성! +50% 보너스 (+${totalReward.toLocaleString()}점)`,
+      );
+
+      // 냄비에서 황금빛 요리 완성 폭죽 + 풍성한 김 분출
+      this.spawnPotSplash(POT_X, POT_RIM_Y - 4, '#ffd700', 18);
+      this.spawnParticles(POT_X, POT_RIM_Y - 10, '#fff3bf', 12);
+      for (let i = 0; i < 4; i++) {
+        this.spawnSteamPuff(POT_X + (Math.random() - 0.5) * 44, true);
+      }
+
+      this.justCompletedName = completed.name;
+      this.recipeFlashTimer = 1.25;
+      this.currentRecipe = pickNextRecipe(
+        this.stats.recipesCompleted,
+        completed.id,
+        this.rng,
+        this.getPresentColors(),
+      );
+      this.recipeProgress = new Map();
+    }
+
+    this.emitHudIfChanged();
+  }
+
+  private popCells(cells: CellCoord[], isBomb = false, spawnCompletedDish = true): void {
+    if (cells.length === 0) return;
+
+    let sumX = 0;
+    let sumY = 0;
+    let poppedCount = 0;
+    let dishColor = 0;
+
+    const bombCreditedColors = new Set<number>();
+
+    for (const [r, c] of cells) {
+      const cell = this.grid[r]?.[c];
+      if (!cell) continue;
+      const { x, y } = gridToPixel(r, c, this.ceilingY);
+      // 비닐공이 터지는 투명 반짝임 + 재료 컬러 파티클
+      this.spawnParticles(x, y, COLORS[cell.color].glow, isBomb ? 10 : 6);
+      this.spawnParticles(x, y, '#ffffff', isBomb ? 4 : 3);
+      sumX += x;
+      sumY += y;
+      dishColor = cell.color;
+      poppedCount++;
+
+      // 폭탄 제거 시 색상별 1회씩 레시피 재료로 인정
+      if (isBomb) {
+        const shouldCredit = !bombCreditedColors.has(cell.color);
+        bombCreditedColors.add(cell.color);
+        this.spawnFallingToPot(x, y, cell.color, 'ingredient', shouldCredit);
+      }
+
+      this.grid[r][c] = null;
+      this.stats.popped++;
+    }
+
+    // 3매칭 이상 완성품이 탄생하면 황금빛 완성 요리(dish)가 냄비 속으로 낙하 + 재료명 음성 발화!
+    if (spawnCompletedDish && poppedCount > 0) {
+      const ingredientName = COLORS[dishColor]?.name;
+      if (ingredientName) {
+        this.sfx.speakIngredient(ingredientName, this.feverTimer > 0 || this.combo >= 2);
+      }
+
+      if (!isBomb) {
+        const cx = sumX / poppedCount;
+        const cy = sumY / poppedCount;
+        const dishDrops = poppedCount >= 5 ? 2 : 1;
+        for (let i = 0; i < dishDrops; i++) {
+          // 매칭 횟수 기준이므로 1회만 레시피에 카운트
+          this.spawnFallingToPot(
+            cx + (i === 0 ? 0 : (Math.random() - 0.5) * 26),
+            cy,
+            dishColor,
+            'dish',
+            i === 0,
+          );
+        }
+      }
+    }
+
+    // 아이템 게이지 충전
+    this.gauge += poppedCount;
+    while (this.gauge >= GAUGE_MAX) {
+      this.gauge -= GAUGE_MAX;
+      const emptyIdx = this.items.indexOf(null);
+      if (emptyIdx !== -1) {
+        const gained = ITEM_TYPES[Math.floor(this.rng() * ITEM_TYPES.length)];
+        this.items[emptyIdx] = gained;
+        this.sfx.itemGain();
+        this.callbacks.onToast(`🎁 아이템 획득: ${gained.icon} ${gained.label}!`);
+      }
+    }
+  }
+
+  private dropFloatingBubbles(scoreScale = 1): void {
+    const visited = findConnectedToCeiling(this.grid);
+
+    let dropCount = 0;
+    let sumX = 0;
+    let sumY = 0;
+    let lastDroppedColor = 0;
+    const dropCreditedColors = new Set<number>();
+
+    for (let r = 0; r < this.grid.length; r++) {
+      for (let c = 0; c < this.grid[r].length; c++) {
+        const cell = this.grid[r][c];
+        if (cell && !visited.has(`${r},${c}`)) {
+          const { x, y } = gridToPixel(r, c, this.ceilingY);
+          // 비닐이 벗겨지며 재료가 하단 냄비 속으로 포물선 낙하! (낙하 횟수 기준 색상별 1회 인정)
+          const shouldCredit = !dropCreditedColors.has(cell.color);
+          dropCreditedColors.add(cell.color);
+          this.spawnParticles(x, y, 'rgba(255,255,255,0.9)', 4);
+          this.spawnFallingToPot(x, y, cell.color, 'ingredient', shouldCredit);
+          lastDroppedColor = cell.color;
+          this.grid[r][c] = null;
+          dropCount++;
+          sumX += x;
+          sumY += y;
+        }
+      }
+    }
+
+    if (dropCount > 0) {
+      this.stats.dropped += dropCount;
+      this.sfx.drop();
+      const droppedName = COLORS[lastDroppedColor]?.name;
+      if (droppedName) {
+        this.sfx.speakIngredient(droppedName, this.feverTimer > 0 || dropCount >= 4);
+      }
+      const dropLabel = scoreScale < 1 ? `🍲 낙하 ${dropCount}개(60%)` : `🍲 냄비 낙하 ${dropCount}개!`;
+      this.addScore(dropCount * 250, sumX / dropCount, sumY / dropCount, dropLabel, scoreScale);
+      if (dropCount >= MASS_DROP_BONUS_THRESHOLD) {
+        this.timeLeft += MASS_DROP_TIME_BONUS_SEC;
+        this.callbacks.onToast(`⏳ 대량 냄비 투입! +${MASS_DROP_TIME_BONUS_SEC}초 보너스!`);
+      }
+    }
+  }
+
+  private checkAllClear(): void {
+    let anyLeft = false;
+    for (let rr = 0; rr < this.grid.length; rr++) {
+      if (this.grid[rr].some(Boolean)) {
+        anyLeft = true;
+        break;
+      }
+    }
+    if (!anyLeft) {
+      this.sfx.allClear();
+      this.addScore(3000, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, '✨ ALL CLEAR!');
+      this.ceilingY = 0;
+      this.fillRowsClustered(ALL_CLEAR_RESPAWN_ROWS);
+    }
+  }
+
+  private handleLanding(
+    px: number,
+    py: number,
+    color: number,
+    itemType: ItemType | null,
+    hintKeys: ReadonlySet<string>,
+  ): void {
+    const cellPos = findBestSnapCell(this.grid, px, py, this.ceilingY);
+    if (!cellPos) {
+      this.endGame('GAME OVER');
+      return;
+    }
+
+    const [r, c] = cellPos;
+    ensureRow(this.grid, r);
+    this.grid[r][c] = { color };
+    const { x, y } = gridToPixel(r, c, this.ceilingY);
+
+    let poppedAnything = false;
+    let hitBlinkingHint = false;
+
+    if (itemType === 'bomb') {
+      const toDestroy: CellCoord[] = [];
+      for (let rr = 0; rr < this.grid.length; rr++) {
+        for (let cc = 0; cc < this.grid[rr].length; cc++) {
+          if (!this.grid[rr][cc]) continue;
+          const p = gridToPixel(rr, cc, this.ceilingY);
+          if (Math.hypot(p.x - x, p.y - y) <= BUBBLE_RADIUS * 2.65) {
+            toDestroy.push([rr, cc]);
+          }
+        }
+      }
+      hitBlinkingHint = toDestroy.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
+      const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+      this.popCells(toDestroy, true, true);
+      this.sfx.bomb();
+      this.shakeTime = 0.18;
+      this.addScore(
+        toDestroy.length * 120,
+        x,
+        y,
+        hitBlinkingHint ? '💣💡60%' : '💣 BOOM!',
+        scoreScale,
+      );
+      poppedAnything = true;
+    } else if (itemType === 'rainbow') {
+      let bestCluster: CellCoord[] = [[r, c]];
+      for (let colId = 0; colId < COLORS.length; colId++) {
+        const cl = getSameColorCluster(this.grid, r, c, colId);
+        if (cl.length > bestCluster.length) {
+          bestCluster = cl;
+        }
+      }
+      if (bestCluster.length >= 3) {
+        hitBlinkingHint = bestCluster.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
+        const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+        this.popCells(bestCluster, false, true);
+        this.sfx.pop(this.combo + 1);
+        this.shakeTime = 0.08;
+        this.addScore(
+          bestCluster.length * 100,
+          x,
+          y,
+          hitBlinkingHint ? '🌈💡60%' : '🌈',
+          scoreScale,
+        );
+        poppedAnything = true;
+      } else {
+        for (const [nr, nc] of getNeighbors(r, c)) {
+          const neighbor = this.grid[nr]?.[nc];
+          if (neighbor) {
+            this.grid[r][c] = { color: neighbor.color };
+            break;
+          }
+        }
+      }
+    } else {
+      const cluster = getSameColorCluster(this.grid, r, c, color);
+      if (cluster.length >= 3) {
+        hitBlinkingHint = cluster.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
+        const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+        this.popCells(cluster, false, true);
+        this.sfx.pop(this.combo + 1);
+        this.shakeTime = 0.06;
+        this.addScore(
+          cluster.length * 100,
+          x,
+          y,
+          hitBlinkingHint ? '💡60%' : '',
+          scoreScale,
+        );
+        poppedAnything = true;
+      }
+    }
+
+    const shotScoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+
+    if (poppedAnything) {
+      this.combo++;
+      if (this.combo > this.stats.maxCombo) {
+        this.stats.maxCombo = this.combo;
+      }
+      if (this.combo >= 2) {
+        this.addScore(this.combo * 50, x, y - 22, `${this.combo}콤보`, shotScoreScale);
+      }
+      if (this.combo === FEVER_COMBO_TRIGGER && this.feverTimer <= 0) {
+        this.feverTimer = FEVER_DURATION_SEC;
+        this.callbacks.onToast('🔥 피버 타임! 8초간 점수 2배!');
+        this.sfx.fever();
+      }
+      this.dropFloatingBubbles(shotScoreScale);
+      this.clearHintAfterScore();
+    } else {
+      this.combo = 0;
+      this.missStreak++;
+      this.sfx.stick();
+      if (!this.hintActive && this.missStreak >= HINT_MISS_STREAK_TRIGGER) {
+        this.activateHint();
+      }
+    }
+
+    // 6샷마다 천장 하강 압박
+    this.shotCount++;
+    if (this.shotCount % SHOTS_PER_CEILING_DROP === 0) {
+      this.ceilingY += CEILING_DROP_STEP;
+    }
+
+    // 데드라인 체크
+    for (let rr = 0; rr < this.grid.length; rr++) {
+      for (let cc = 0; cc < this.grid[rr].length; cc++) {
+        if (this.grid[rr][cc]) {
+          const pos = gridToPixel(rr, cc, this.ceilingY);
+          if (pos.y + BUBBLE_RADIUS >= DEADLINE_Y) {
+            this.endGame('데드라인 도달!');
+            return;
+          }
+        }
+      }
+    }
+
+    // 모든 구슬 클리어 시 새 웨이브 생성 + 보너스
+    this.checkAllClear();
+    this.refreshHighlightedCells(true);
+    this.emitHudIfChanged();
+  }
+
+  public update(dt: number): void {
+    this.elapsedTime += dt;
+
+    // 냄비 김 & 바운스 애니메이션은 게임 중/대기 중에도 자연스럽게 유지
+    if (this.potBounce > 0) {
+      this.potBounce = Math.max(0, this.potBounce - dt * 4.5);
+    }
+
+    if (this.loadPulse > 0) {
+      this.loadPulse = Math.max(0, this.loadPulse - dt * 2.4);
+    }
+
+    if (this.urgentPulse > 0) {
+      this.urgentPulse = Math.max(0, this.urgentPulse - dt * 2.8);
+    }
+
+    if (this.recipeFlashTimer > 0) {
+      this.recipeFlashTimer = Math.max(0, this.recipeFlashTimer - dt);
+      if (this.recipeFlashTimer === 0) {
+        this.justCompletedName = null;
+      }
+    }
+
+    this.steamCooldown -= dt;
+    if (this.steamCooldown <= 0) {
+      this.steamCooldown = this.feverTimer > 0 ? 0.16 : 0.34;
+      this.spawnSteamPuff();
+    }
+
+    for (let i = this.steamPuffs.length - 1; i >= 0; i--) {
+      const s = this.steamPuffs[i];
+      s.x += s.vx * dt + Math.sin(this.elapsedTime * 3 + i) * 6 * dt;
+      s.y += s.vy * dt;
+      s.r += 7 * dt;
+      s.life -= dt;
+      if (s.life <= 0) {
+        this.steamPuffs.splice(i, 1);
+      }
+    }
+
+    if (this.state !== 'playing') return;
+
+    this.timeLeft -= dt;
+    if (this.timeLeft <= 0) {
+      this.timeLeft = 0;
+      this.endGame('TIME UP!');
+      return;
+    }
+
+    // 득점 정체 시간 체크 -> 일정 시간 동안 점수를 못 내면 깜빡임 힌트 발동
+    this.noScoreTimer += dt;
+    if (!this.hintActive && !this.projectile && this.noScoreTimer >= HINT_DROUGHT_SEC_TRIGGER) {
+      this.activateHint();
+    }
+
+    // 20초 전부터 시각·청각적 재촉
+    if (this.timeLeft <= URGENT_TIME_SEC && !this.warned20s) {
+      this.warned20s = true;
+      this.urgentPulse = 1.0;
+      this.sfx.urgentWarning(false);
+      this.callbacks.onToast('⏰ 20초 남았다! 서둘러요!');
+    }
+    if (this.timeLeft <= CRITICAL_TIME_SEC && !this.warned10s) {
+      this.warned10s = true;
+      this.urgentPulse = 1.0;
+      this.sfx.urgentWarning(true);
+      this.callbacks.onToast('🚨 10초! 마지막 스퍼트!');
+    }
+
+    const secLeft = Math.ceil(this.timeLeft);
+    if (secLeft <= URGENT_TIME_SEC && secLeft >= 1 && secLeft < this.lastUrgentTickSec) {
+      this.lastUrgentTickSec = secLeft;
+      this.urgentPulse = secLeft <= CRITICAL_TIME_SEC ? 1.0 : 0.65;
+      this.sfx.urgentTick(secLeft);
+    }
+
+    if (this.feverTimer > 0) {
+      this.feverTimer -= dt;
+      if (this.feverTimer <= 0) {
+        this.feverTimer = 0;
+      }
+    }
+
+    const urgency =
+      this.timeLeft <= URGENT_TIME_SEC
+        ? Math.min(1, (URGENT_TIME_SEC - this.timeLeft) / URGENT_TIME_SEC)
+        : 0;
+    const nextBgmMode: BgmMode =
+      this.feverTimer > 0
+        ? 'fever'
+        : this.timeLeft <= CRITICAL_TIME_SEC
+          ? 'critical'
+          : this.timeLeft <= URGENT_TIME_SEC
+            ? 'urgent'
+            : 'normal';
+    if (nextBgmMode !== this.lastBgmMode || urgency > 0) {
+      this.lastBgmMode = nextBgmMode;
+      this.sfx.setBgmMode(nextBgmMode, urgency);
+    }
+
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
+    }
+
+    // 발사체 이동 (서브스텝으로 터널링 방지)
+    if (this.projectile) {
+      const subDt = dt / PROJECTILE_SUBSTEPS;
+      for (let s = 0; s < PROJECTILE_SUBSTEPS; s++) {
+        const proj = this.projectile;
+        if (!proj) break;
+
+        proj.x += proj.vx * subDt;
+        proj.y += proj.vy * subDt;
+
+        // 좌우 벽 반사
+        if (proj.x <= BUBBLE_RADIUS) {
+          proj.x = BUBBLE_RADIUS;
+          proj.vx = Math.abs(proj.vx);
+          this.sfx.bounce();
+        } else if (proj.x >= CANVAS_WIDTH - BUBBLE_RADIUS) {
+          proj.x = CANVAS_WIDTH - BUBBLE_RADIUS;
+          proj.vx = -Math.abs(proj.vx);
+          this.sfx.bounce();
+        }
+
+        // 관통 레이저 특수 처리
+        if (proj.itemType === 'laser') {
+          let laserHitAny = false;
+          for (let r = 0; r < this.grid.length; r++) {
+            for (let c = 0; c < this.grid[r].length; c++) {
+              if (!this.grid[r][c]) continue;
+              const p = gridToPixel(r, c, this.ceilingY);
+              if (Math.hypot(proj.x - p.x, proj.y - p.y) < BUBBLE_RADIUS * 1.8) {
+                const hitColor = this.grid[r][c]!.color;
+                const isHintCell = proj.hintKeys.has(`${r},${c}`);
+                const scale = isHintCell ? HINT_SCORE_MULTIPLIER : 1;
+                this.popCells([[r, c]], false, false);
+                this.spawnFallingToPot(p.x, p.y, hitColor, 'dish', true);
+                const laserName = COLORS[hitColor]?.name;
+                if (laserName) {
+                  this.sfx.speakIngredient(laserName, true);
+                }
+                this.addScore(150, p.x, p.y, isHintCell ? '⚡💡60%' : '⚡', scale);
+                this.sfx.laser();
+                laserHitAny = true;
+              }
+            }
+          }
+          if (laserHitAny) {
+            this.clearHintAfterScore();
+          }
+          if (proj.y <= this.ceilingY + BUBBLE_RADIUS) {
+            this.combo++;
+            if (this.combo > this.stats.maxCombo) {
+              this.stats.maxCombo = this.combo;
+            }
+            if (this.combo === FEVER_COMBO_TRIGGER && this.feverTimer <= 0) {
+              this.feverTimer = FEVER_DURATION_SEC;
+              this.callbacks.onToast('🔥 피버 타임! 8초간 점수 2배!');
+              this.sfx.fever();
+            }
+            this.dropFloatingBubbles();
+            this.checkAllClear();
+            this.projectile = null;
+            this.refreshHighlightedCells(true);
+            this.emitHudIfChanged();
+            break;
+          }
+          continue;
+        }
+
+        // 천장 충돌
+        if (proj.y <= this.ceilingY + BUBBLE_RADIUS) {
+          this.projectile = null;
+          this.handleLanding(proj.x, proj.y, proj.color, proj.itemType, proj.hintKeys);
+          break;
+        }
+
+        // 기존 구슬과 충돌 검사
+        let hit = false;
+        for (let r = 0; r < this.grid.length; r++) {
+          for (let c = 0; c < this.grid[r].length; c++) {
+            if (!this.grid[r][c]) continue;
+            const p = gridToPixel(r, c, this.ceilingY);
+            if (Math.hypot(proj.x - p.x, proj.y - p.y) < BUBBLE_RADIUS * 1.82) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit) break;
+        }
+
+        if (hit) {
+          this.projectile = null;
+          this.handleLanding(proj.x, proj.y, proj.color, proj.itemType, proj.hintKeys);
+          break;
+        }
+      }
+    }
+
+    // 냄비 속으로 떨어지는 완성품 / 재료 물리
+    for (let i = this.fallingBalls.length - 1; i >= 0; i--) {
+      const b = this.fallingBalls[i];
+      b.elapsed += dt;
+      b.rotation += b.vRot * dt;
+
+      if (!b.splashed) {
+        b.vy += POT_GRAVITY * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        if (b.elapsed >= b.flightDuration) {
+          b.splashed = true;
+          b.y = POT_RIM_Y + 4;
+          this.potBounce = 1.0;
+          this.potCount++;
+          this.sfx.potSplash();
+          const accent = b.kind === 'dish' ? '#ffd700' : COLORS[b.color].glow;
+          this.spawnPotSplash(b.x, POT_RIM_Y, accent, b.kind === 'dish' ? 10 : 6);
+          this.spawnSteamPuff(b.x, true);
+          this.spawnSteamPuff(b.x + (Math.random() - 0.5) * 18, true);
+          if (b.countsForRecipe) {
+            this.applyRecipeIngredient(b.color);
+          }
+        }
+      } else {
+        // 냄비 입구 안쪽으로 쏙 잠기는 짧은 연출
+        b.y += 120 * dt;
+        if (b.elapsed >= b.flightDuration + SINK_DURATION_SEC) {
+          this.fallingBalls.splice(i, 1);
+        }
+      }
+    }
+
+    // 파티클
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.life -= dt * 2.2;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+
+    // 점수 팝업
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const p = this.popups[i];
+      p.y -= 45 * dt;
+      p.life -= dt * 1.2;
+      if (p.life <= 0) {
+        this.popups.splice(i, 1);
+      }
+    }
+
+    this.emitHudIfChanged();
+  }
+
+  public render(ctx: CanvasRenderingContext2D): void {
+    const scene: RenderScene = {
+      grid: this.grid,
+      ceilingY: this.ceilingY,
+      fallingBalls: this.fallingBalls,
+      particles: this.particles,
+      steamPuffs: this.steamPuffs,
+      popups: this.popups,
+      currentBall: this.currentBall,
+      nextBall: this.nextBall,
+      projectile: this.projectile,
+      aimAngle: this.aimAngle,
+      isAiming: this.isAiming,
+      feverActive: this.feverTimer > 0,
+      shakeTime: this.shakeTime,
+      potBounce: this.potBounce,
+      potCount: this.potCount,
+      elapsedTime: this.elapsedTime,
+      highlightedCells: this.highlightedCells,
+      loadPulse: this.loadPulse,
+      hintActive: this.hintActive,
+      timeLeft: this.timeLeft,
+      urgentPulse: this.urgentPulse,
+      isPlaying: this.state === 'playing',
+    };
+    drawGame(ctx, scene);
+  }
+}
