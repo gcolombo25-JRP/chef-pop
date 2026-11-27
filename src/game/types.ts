@@ -2,7 +2,16 @@ export type GameState = 'idle' | 'playing' | 'ended';
 
 export type ItemType = 'bomb' | 'rainbow' | 'laser';
 
+export type ThemeId = 'banchan' | 'tanghulu' | 'cocktail';
+
+export type DifficultyId = 'mild' | 'spicy' | 'buldak' | 'hell';
+
+export type PlayMode = 'solo' | 'battle';
+
+export type BattleSubMode = '1v1' | '2v2' | '3v3' | 'coop';
+
 export type IngredientKind =
+  // 밥반찬 (8)
   | 'chili'
   | 'tofu'
   | 'cucumber'
@@ -10,7 +19,25 @@ export type IngredientKind =
   | 'eggplant'
   | 'carrot'
   | 'shrimp'
-  | 'mushroom';
+  | 'mushroom'
+  // 탕후루 (8)
+  | 'strawberry'
+  | 'blueberry'
+  | 'shinemuscat'
+  | 'tangerine'
+  | 'grape'
+  | 'pineapple'
+  | 'cherry'
+  | 'peanut'
+  // 칵테일 (8)
+  | 'tequila'
+  | 'vodka'
+  | 'gin'
+  | 'whisky'
+  | 'brandy'
+  | 'rum'
+  | 'berrysyrup'
+  | 'tonic';
 
 export interface ColorDef {
   id: number;
@@ -32,6 +59,41 @@ export interface RecipeDef {
   tier: 1 | 2 | 3;
   bonusScore: number;
   requirements: readonly RecipeRequirement[];
+}
+
+export interface ThemeDef {
+  id: ThemeId;
+  label: string;
+  icon: string;
+  subtitle: string;
+  vesselLabel: string;
+  vesselIcon: string;
+  completeVerb: string;
+  colors: readonly ColorDef[];
+  recipes: readonly RecipeDef[];
+}
+
+export interface DifficultyDef {
+  id: DifficultyId;
+  label: string;
+  icon: string;
+  description: string;
+  activeIngredients: number;
+  shotsPerCeilingDrop: number;
+  ceilingDropStep: number;
+  allowHint: boolean;
+  hintMissTrigger: number;
+  hintDroughtSec: number;
+  scoreMultiplier: number;
+}
+
+export interface GameConfig {
+  themeId: ThemeId;
+  difficultyId: DifficultyId;
+  playMode: PlayMode;
+  battleSubMode: BattleSubMode;
+  seed?: number;
+  challengeTarget?: number;
 }
 
 export interface RecipeProgressItem {
@@ -145,10 +207,19 @@ export interface EndSummary {
   bestScore: number;
   isNewRecord: boolean;
   stats: GameStats;
+  themeId: ThemeId;
+  difficultyId: DifficultyId;
+  playMode: PlayMode;
+  battleSubMode: BattleSubMode;
+  seed: number;
 }
 
 export interface HudSnapshot {
   state: GameState;
+  themeId: ThemeId;
+  difficultyId: DifficultyId;
+  playMode: PlayMode;
+  battleSubMode: BattleSubMode;
   score: number;
   bestScore: number;
   targetScore: number;
@@ -165,6 +236,7 @@ export interface HudSnapshot {
 }
 
 export interface RenderScene {
+  themeId: ThemeId;
   grid: Grid;
   ceilingY: number;
   fallingBalls: readonly FallingBall[];

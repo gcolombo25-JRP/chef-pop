@@ -50,7 +50,7 @@ export function ensureRow(grid: Grid, r: number): void {
   }
 }
 
-export function pickActiveColor(grid: Grid, rng: () => number): number {
+export function pickActiveColor(grid: Grid, rng: () => number, activeColorCount = COLORS.length): number {
   const present = new Set<number>();
   for (let r = 0; r < grid.length; r++) {
     for (let c = 0; c < grid[r].length; c++) {
@@ -61,7 +61,7 @@ export function pickActiveColor(grid: Grid, rng: () => number): number {
   const pool =
     present.size > 0
       ? Array.from(present)
-      : COLORS.map((col) => col.id);
+      : Array.from({ length: activeColorCount }, (_, idx) => idx);
   return pool[Math.floor(rng() * pool.length)];
 }
 

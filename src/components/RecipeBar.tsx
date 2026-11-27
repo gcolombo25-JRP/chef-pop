@@ -1,14 +1,22 @@
-import type { RecipeSnapshot } from '../game/types';
+import { THEMES } from '../game/themes';
+import type { RecipeSnapshot, ThemeId } from '../game/types';
 
 interface RecipeBarProps {
+  themeId: ThemeId;
   recipe: RecipeSnapshot | null;
+  showLobbyBtn: boolean;
+  onReturnLobby: () => void;
 }
 
-export function RecipeBar({ recipe }: RecipeBarProps) {
+export function RecipeBar({ themeId, recipe, showLobbyBtn, onReturnLobby }: RecipeBarProps) {
+  const theme = THEMES[themeId];
+
   if (!recipe) {
     return (
       <div className="recipe-bar recipe-bar-idle">
-        <span className="recipe-idle-text">🍲 주문서 대기 중 — 재료를 냄비에 모아 요리를 완성하세요!</span>
+        <span className="recipe-idle-text">
+          {theme.vesselIcon} {theme.subtitle}
+        </span>
       </div>
     );
   }
@@ -22,23 +30,37 @@ export function RecipeBar({ recipe }: RecipeBarProps) {
         <span className="recipe-bonus-extra">+50%</span>
       </div>
 
-      <div className="recipe-chips">
-        {recipe.items.map((item) => {
-          const done = item.current >= item.required;
-          return (
-            <span
-              key={item.colorId}
-              className={`recipe-chip${done ? ' done' : ''}`}
-              style={{ borderColor: done ? '#00ff87' : item.fill }}
-            >
-              <span className="recipe-dot" style={{ backgroundColor: item.fill }} />
-              <span>{item.name}</span>
-              <span className="recipe-count">
-                {done ? '✓' : `${item.current}/${item.required}`}
+      <div className="recipe-right-group">
+        <div className="recipe-chips">
+          {recipe.items.map((item) => {
+            const done = item.current >= item.required;
+            return (
+              <span
+                key={item.colorId}
+                className={`recipe-chip${done ? ' done' : ''}`}
+                style={{ borderColor: done ? '#00ff87' : item.fill }}
+              >
+                <span className="recipe-dot" style={{ backgroundColor: item.fill }} />
+                <span>{item.name}</span>
+                <span className="recipe-count">
+                  {done ? '✓' : `${item.current}/${item.required}`}
+                </span>
               </span>
-            </span>
-          );
-        })}
+            );
+          })}
+        </div>
+
+        {showLobbyBtn && (
+          <button
+            type="button"
+            className="lobby-mini-btn"
+            onClick={onReturnLobby}
+            title="로비 / 테마 변경"
+            aria-label="로비로 돌아가기"
+          >
+            🏠
+          </button>
+        )}
       </div>
     </div>
   );
