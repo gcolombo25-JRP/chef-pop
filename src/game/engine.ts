@@ -66,6 +66,7 @@ import type {
   RecipeSnapshot,
   RenderScene,
   ScorePopup,
+  ServingTray,
   SteamPuff,
   ThemeDef,
   ThemeId,
@@ -135,6 +136,7 @@ export class ChefPopEngine {
   private particles: Particle[] = [];
   private steamPuffs: SteamPuff[] = [];
   private popups: ScorePopup[] = [];
+  private servingTrays: ServingTray[] = [];
   private stats: GameStats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
   private endSummary: EndSummary | null = null;
 
@@ -423,6 +425,7 @@ export class ChefPopEngine {
     this.particles = [];
     this.steamPuffs = [];
     this.popups = [];
+    this.servingTrays = [];
     this.projectile = null;
     this.isAiming = false;
     this.aimAngle = -Math.PI / 2;
@@ -720,6 +723,10 @@ export class ChefPopEngine {
 
       const extra50Bonus = Math.round(completed.bonusScore * RECIPE_COMPLETE_BONUS_RATE);
       const totalReward = completed.bonusScore + extra50Bonus;
+      const feverMult = this.feverTimer > 0 ? 2 : 1;
+      const displayedReward = Math.round(
+        totalReward * feverMult * this.getDifficulty().scoreMultiplier,
+      );
 
       this.addScore(
         totalReward,
@@ -728,10 +735,24 @@ export class ChefPopEngine {
         `${completed.icon} ${completed.name} +50%!`,
         1,
       );
+
+      // 완성된 요리를 하단 트레이에 담아 화면 위로 서빙하며 떠오르게 연출
+      this.servingTrays.push({
+        x: CANVAS_WIDTH / 2,
+        y: this.potRimY - 6,
+        startY: this.potRimY - 6,
+        name: completed.name,
+        icon: completed.icon,
+        ingredientColors: completed.requirements.map((r) => r.colorId),
+        rewardPoints: displayedReward,
+        elapsed: 0,
+        duration: 2.4,
+      });
+
       this.sfx.recipeComplete();
       this.sfx.speakIngredient(`짜잔! ${completed.name} 완성!`, true, true);
       this.callbacks.onToast(
-        `${completed.icon} ${completed.name} 완성! +50% 보너스 (+${Math.round(totalReward * this.getDifficulty().scoreMultiplier).toLocaleString()}점)`,
+        `${completed.icon} ${completed.name} 완성! +50% 보너스 (+${displayedReward.toLocaleString()}점)`,
       );
 
       this.spawnPotSplash(POT_X, this.potRimY - 4, '#ffd700', 18);
@@ -1269,6 +1290,20 @@ export class ChefPopEngine {
       }
     }
 
+    // 완성 요리 트레이가 하단에서 화면 위로 부드럽게 떠오르는 애니메이션
+    for (let i = this.servingTrays.length - 1; i >= 0; i--) {
+      const tray = this.servingTrays[i];
+      tray.elapsed += dt;
+      const t = Math.min(1, tray.elapsed / tray.duration);
+      // 초반 살짝 머물며 등장한 뒤 부드럽게 화면 상단으로 상승
+      const riseProgress = t < 0.14 ? 0 : (t - 0.14) / 0.86;
+      const eased = 1 - Math.pow(1 - riseProgress, 2.2);
+      tray.y = tray.startY - eased * (tray.startY - 76);
+      if (tray.elapsed >= tray.duration) {
+        this.servingTrays.splice(i, 1);
+      }
+    }
+
     this.emitHudIfChanged();
   }
 
@@ -1282,6 +1317,7 @@ export class ChefPopEngine {
       particles: this.particles,
       steamPuffs: this.steamPuffs,
       popups: this.popups,
+      servingTrays: this.servingTrays,
       currentBall: this.currentBall,
       nextBall: this.nextBall,
       projectile: this.projectile,

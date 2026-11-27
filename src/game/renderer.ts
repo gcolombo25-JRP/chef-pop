@@ -12,7 +12,7 @@ import {
 import { gridToPixel } from './grid';
 import { drawIngredient } from './ingredientsArt';
 import { THEMES } from './themes';
-import type { ColorDef, FallingBall, ItemType, RenderScene, ThemeId } from './types';
+import type { ColorDef, FallingBall, ItemType, RenderScene, ServingTray, ThemeId } from './types';
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
@@ -584,6 +584,241 @@ function drawUrgencyOverlay(
   ctx.restore();
 }
 
+/**
+ * 완성된 요리를 실버 트레이에 담아 하단에서 화면 위로 떠오르게 그리는 서빙 연출
+ */
+function drawServingTray(
+  ctx: CanvasRenderingContext2D,
+  themeId: ThemeId,
+  tray: ServingTray,
+  elapsedTime: number,
+): void {
+  const t = Math.min(1, tray.elapsed / tray.duration);
+  // 0~0.14s 탄성 팝인, 0.8~1.0s 부드러운 페이드아웃
+  const popScale =
+    t < 0.14
+      ? 0.45 + 0.65 * Math.sin((t / 0.14) * (Math.PI / 2))
+      : t < 0.22
+        ? 1.1 - 0.1 * ((t - 0.14) / 0.08)
+        : 1.0;
+  const alpha = t > 0.78 ? Math.max(0, 1 - (t - 0.78) / 0.22) : 1;
+  const swayX = Math.sin(tray.elapsed * 3.8) * 6;
+
+  ctx.save();
+  ctx.translate(tray.x + swayX, tray.y);
+  ctx.scale(popScale, popScale);
+  ctx.globalAlpha = alpha;
+
+  // 1) 황금 축하 후광
+  const aura = ctx.createRadialGradient(0, -14, 12, 0, -14, 74);
+  aura.addColorStop(0, 'rgba(255, 226, 110, 0.48)');
+  aura.addColorStop(0.55, 'rgba(255, 110, 180, 0.18)');
+  aura.addColorStop(1, 'rgba(255, 215, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, -14, 74, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) 실버 서빙 트레이 (바닥 그림자 + 금속 쟁반 + 양쪽 손잡이)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, 17, 66, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 트레이 손잡이
+  ctx.strokeStyle = '#dee2e6';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(-62, 6, 8, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(62, 6, 8, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.stroke();
+
+  // 트레이 외곽 림
+  const trayRimGrad = ctx.createLinearGradient(-64, 0, 64, 16);
+  trayRimGrad.addColorStop(0, '#f8f9fa');
+  trayRimGrad.addColorStop(0.5, '#adb5bd');
+  trayRimGrad.addColorStop(1, '#f1f3f5');
+  ctx.fillStyle = trayRimGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 10, 64, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 트레이 안쪽 면
+  const trayInnerGrad = ctx.createLinearGradient(0, -2, 0, 18);
+  trayInnerGrad.addColorStop(0, '#343a55');
+  trayInnerGrad.addColorStop(1, '#1b2038');
+  ctx.fillStyle = trayInnerGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 55, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3) 테마별 완성 요리 본체 렌더링
+  const count = Math.max(1, tray.ingredientColors.length);
+
+  if (themeId === 'tanghulu') {
+    // 탕후루: 설탕 글레이즈가 반짝이는 대각선 과일 꼬치
+    ctx.save();
+    ctx.translate(0, -18);
+    ctx.rotate(-0.22);
+    // 나무 꼬치 막대
+    ctx.strokeStyle = '#f3d9b1';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-44, 0);
+    ctx.lineTo(48, 0);
+    ctx.stroke();
+
+    const spacing = count >= 4 ? 19 : 23;
+    const startX = -((count - 1) * spacing) / 2;
+    tray.ingredientColors.forEach((cid, i) => {
+      const col = getThemeColor(themeId, cid);
+      const ix = startX + i * spacing;
+      // 설탕 유리 코팅 구슬
+      ctx.fillStyle = hexToRgba(col.glow, 0.35);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(ix, 0, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(ix, 0);
+      drawIngredient(ctx, col.ingredient, 12.5);
+      ctx.restore();
+
+      // 설탕 광택 반사
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.arc(ix - 4, -5, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  } else if (themeId === 'cocktail') {
+    // 칵테일: 다층 네온 그라데이션 마티니 글라스 + 가니시
+    ctx.save();
+    ctx.translate(0, -2);
+    // 잔 받침 & 스템
+    ctx.strokeStyle = '#e0fbff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-18, 6);
+    ctx.lineTo(18, 6);
+    ctx.moveTo(0, 6);
+    ctx.lineTo(0, -16);
+    ctx.stroke();
+
+    // 마티니 잔 삼각 컵 (레시피 색으로 다층 그라데이션!)
+    const firstCol = getThemeColor(themeId, tray.ingredientColors[0] ?? 0);
+    const lastCol = getThemeColor(
+      themeId,
+      tray.ingredientColors[tray.ingredientColors.length - 1] ?? 1,
+    );
+    const liqGrad = ctx.createLinearGradient(0, -48, 0, -16);
+    liqGrad.addColorStop(0, firstCol.glow);
+    liqGrad.addColorStop(0.55, firstCol.fill);
+    liqGrad.addColorStop(1, lastCol.fill);
+    ctx.fillStyle = liqGrad;
+    ctx.beginPath();
+    ctx.moveTo(-30, -46);
+    ctx.lineTo(30, -46);
+    ctx.lineTo(0, -14);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-34, -50);
+    ctx.lineTo(34, -50);
+    ctx.lineTo(0, -14);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 레시피 미니 아이콘 장식 (잔 가장자리)
+    const accentCol = getThemeColor(themeId, tray.ingredientColors[0] ?? 0);
+    ctx.save();
+    ctx.translate(22, -48);
+    drawIngredient(ctx, accentCol.ingredient, 10);
+    ctx.restore();
+    ctx.restore();
+  } else {
+    // 밥반찬: 김이 모락모락 나는 백자 전골 그릇 + 레시피 재료 플레이팅
+    ctx.save();
+    ctx.translate(0, -4);
+    // 그릇 몸체
+    const bowlGrad = ctx.createLinearGradient(-38, -14, 38, 10);
+    bowlGrad.addColorStop(0, '#ffffff');
+    bowlGrad.addColorStop(0.5, '#e9ecef');
+    bowlGrad.addColorStop(1, '#adb5bd');
+    ctx.fillStyle = bowlGrad;
+    ctx.beginPath();
+    ctx.moveTo(-38, -12);
+    ctx.quadraticCurveTo(-34, 12, 0, 12);
+    ctx.quadraticCurveTo(34, 12, 38, -12);
+    ctx.closePath();
+    ctx.fill();
+
+    // 따뜻한 황금 전골 국물
+    ctx.fillStyle = '#ff922b';
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 35, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 레시피 재료들을 그릇 위에 먹음직스럽게 배치
+    const spread = count >= 4 ? 14 : count === 3 ? 17 : 18;
+    const startX = -((count - 1) * spread) / 2;
+    tray.ingredientColors.forEach((cid, i) => {
+      const col = getThemeColor(themeId, cid);
+      ctx.save();
+      ctx.translate(startX + i * spread, -19 - (i % 2) * 5);
+      drawIngredient(ctx, col.ingredient, 13.5);
+      ctx.restore();
+    });
+
+    // 그릇 앞 테두리
+    ctx.strokeStyle = '#ffd43b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 37, 9.5, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4) 주변 반짝이는 황금 별빛 스파클
+  const tw1 = 0.5 + 0.5 * Math.sin(elapsedTime * 9);
+  const tw2 = 0.5 + 0.5 * Math.sin(elapsedTime * 9 + 2.1);
+  drawSparkle(ctx, -56, -24, 5 + tw1 * 4, 0.9, '#fff3bf');
+  drawSparkle(ctx, 56, -28, 4.5 + tw2 * 4, 0.9, '#ffffff');
+  drawSparkle(ctx, 0, -56, 4 + tw1 * 3.5, 0.85, '#ffd43b');
+
+  // 5) 트레이 하단 완성 요리 이름표 배너
+  const labelText = `${tray.icon} ${tray.name} 완성!`;
+  ctx.font = '900 14px sans-serif';
+  const pillW = Math.max(138, ctx.measureText(labelText).width + 26);
+  ctx.fillStyle = 'rgba(11, 16, 36, 0.92)';
+  ctx.strokeStyle = '#ffd43b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-pillW / 2, 20, pillW, 26, 13);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(labelText, 0, 33.5);
+
+  ctx.fillStyle = '#ffd43b';
+  ctx.font = '900 13px sans-serif';
+  ctx.fillText(`+${tray.rewardPoints.toLocaleString()}`, 0, 56);
+
+  ctx.restore();
+}
+
 export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
   const H = scene.canvasHeight;
   const launcherY = H - 46;
@@ -739,6 +974,11 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     ctx.fillText(p.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;
+
+  // 완성된 요리를 실버 트레이에 담아 화면 위로 서빙!
+  for (const tray of scene.servingTrays) {
+    drawServingTray(ctx, scene.themeId, tray, scene.elapsedTime);
+  }
 
   drawUrgencyOverlay(ctx, scene, deadlineY);
 

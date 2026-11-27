@@ -353,12 +353,24 @@ body,
   background: rgba(255, 255, 255, 0.08);
   border: 1.5px solid rgba(255, 255, 255, 0.24);
   white-space: nowrap;
+  transition: opacity 0.2s, background 0.2s, transform 0.2s;
 }
 
+/* 아직 부족한 재료: 흐리고 점선 테두리로 표시해 남은 재료를 한눈에 구분 */
+.recipe-chip.missing {
+  opacity: 0.48;
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+}
+
+/* 이미 모은 재료: 선명하고 밝은 발광으로 완료 강조 */
 .recipe-chip.done {
-  background: rgba(0, 230, 118, 0.2);
-  color: #8cffc7;
-  box-shadow: 0 0 8px rgba(0, 230, 118, 0.3);
+  opacity: 1;
+  border-style: solid;
+  background: rgba(0, 230, 118, 0.24);
+  color: #a8ffd0;
+  box-shadow: 0 0 10px rgba(0, 230, 118, 0.36);
 }
 
 .recipe-dot {
@@ -551,10 +563,10 @@ body,
   overflow-y: auto;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  padding: 16px 16px 12px;
+  padding: 12px 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .start-scroll-body::-webkit-scrollbar {
@@ -615,17 +627,17 @@ body,
 }
 
 .game-title {
-  font-size: 38px;
+  font-size: 32px;
   font-weight: 900;
   background: linear-gradient(135deg, #fff 20%, #00e5ff 60%, #ff2e93 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: -1px;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
-/* 로비 선택 섹션 (박스 크기는 유지하고 내부 글씨 크기만 시원하게 확대) */
+/* 로비 선택 섹션 (1줄 4열 콤팩트 배치 + 박스 내부 글씨 극대화) */
 .lobby-section {
   width: 100%;
   text-align: left;
@@ -636,16 +648,15 @@ body,
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
 }
 
 .lobby-row-label {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 900;
-  color: #f1f5f9;
-  margin-bottom: 6px;
+  color: #e2e8f0;
+  margin-bottom: 4px;
   letter-spacing: 0.1px;
 }
 
@@ -654,14 +665,21 @@ body,
 }
 
 .lobby-row-meta {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 800;
   color: #74c0fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lobby-pill-row {
   display: grid;
-  gap: 8px;
+  gap: 5px;
+}
+
+.lobby-grid-4 {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .lobby-grid-2 {
@@ -669,31 +687,41 @@ body,
 }
 
 .lobby-submode-row {
-  margin-top: 8px;
-  grid-template-columns: repeat(2, 1fr);
+  margin-top: 5px;
 }
 
 .lobby-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 46px;
-  padding: 6px 6px;
-  border-radius: 13px;
+  gap: 2px;
+  min-height: 38px;
+  padding: 4px 2px;
+  border-radius: 11px;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   color: #e2e8f0;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 900;
+  letter-spacing: -0.6px;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.15s, background 0.15s, transform 0.1s;
 }
 
+.lobby-pill-mode {
+  font-size: 17px;
+  gap: 5px;
+  letter-spacing: -0.2px;
+}
+
 .pill-emoji {
-  font-size: 21px;
+  font-size: 16px;
   line-height: 1;
+}
+
+.lobby-pill-mode .pill-emoji {
+  font-size: 18px;
 }
 
 .lobby-pill:active:not(:disabled) {
@@ -747,14 +775,15 @@ body,
 }
 
 .lobby-sub-pill {
-  min-height: 40px;
-  padding: 6px 6px;
-  border-radius: 11px;
+  min-height: 34px;
+  padding: 4px 2px;
+  border-radius: 9px;
   border: 1.5px solid rgba(255, 212, 59, 0.28);
   background: rgba(255, 212, 59, 0.08);
   color: #f1f5f9;
-  font-size: 16.5px;
+  font-size: 14px;
   font-weight: 900;
+  letter-spacing: -0.5px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1090,7 +1119,11 @@ body,
   }
 
   .lobby-pill {
-    font-size: 17px;
+    font-size: 13.5px;
+  }
+
+  .lobby-pill-mode {
+    font-size: 15.5px;
   }
 
   .btn-primary {

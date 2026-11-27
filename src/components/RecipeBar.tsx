@@ -48,8 +48,9 @@ export function RecipeBar({
             return (
               <span
                 key={item.colorId}
-                className={`recipe-chip${done ? ' done' : ''}`}
+                className={`recipe-chip${done ? ' done' : ' missing'}`}
                 style={{ borderColor: done ? '#00ff87' : item.fill }}
+                title={done ? `${item.name} 완료` : `${item.name} 부족 (${item.current}/${item.required})`}
               >
                 <span className="recipe-dot" style={{ backgroundColor: item.fill }} />
                 <span>{item.name}</span>

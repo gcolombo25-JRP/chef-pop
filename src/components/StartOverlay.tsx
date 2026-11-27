@@ -24,6 +24,13 @@ interface StartOverlayProps {
   onSendInvite: () => void;
 }
 
+const SHORT_BATTLE_LABELS: Record<BattleSubMode, string> = {
+  '1v1': '개인전',
+  '2v2': '2:2',
+  '3v3': '3:3',
+  coop: '협동전',
+};
+
 export function StartOverlay({
   config,
   isInvited,
@@ -66,10 +73,10 @@ export function StartOverlay({
           <h1 className="game-title">스냅팝 90</h1>
         </div>
 
-        {/* 1. 테마 선택 */}
+        {/* 1. 테마 선택 (1줄 4열 콤팩트 + 내부 큰 글씨) */}
         <div className="lobby-section">
-          <div className="lobby-row-label">테마 선택</div>
-          <div className="lobby-pill-row lobby-grid-2">
+          <div className="lobby-row-label">테마</div>
+          <div className="lobby-pill-row lobby-grid-4">
             {THEME_LIST.map((t) => (
               <button
                 key={t.id}
@@ -89,18 +96,17 @@ export function StartOverlay({
             >
               <span className="pill-emoji">◐</span>
               <span>자석</span>
-              <span className="soon-tag">예정</span>
             </button>
           </div>
         </div>
 
-        {/* 2. 식성 (난도) 선택 */}
+        {/* 2. 식성 선택 (1줄 4열 콤팩트 + 내부 큰 글씨) */}
         <div className="lobby-section">
           <div className="lobby-row-head">
-            <span className="lobby-row-label">식성 (난이도)</span>
+            <span className="lobby-row-label">식성</span>
             <span className="lobby-row-meta">{diff.description}</span>
           </div>
-          <div className="lobby-pill-row lobby-grid-2">
+          <div className="lobby-pill-row lobby-grid-4">
             {DIFFICULTY_LIST.map((d) => (
               <button
                 key={d.id}
@@ -115,13 +121,13 @@ export function StartOverlay({
           </div>
         </div>
 
-        {/* 3. 방식 (혼자 연습 / 대결 게임) */}
+        {/* 3. 방식 선택 (1줄 2열 + 대결 시 하위 1줄 4열) */}
         <div className="lobby-section">
-          <div className="lobby-row-label">플레이 방식</div>
+          <div className="lobby-row-label">방식</div>
           <div className="lobby-pill-row lobby-grid-2">
             <button
               type="button"
-              className={`lobby-pill${config.playMode === 'solo' ? ' active' : ''}`}
+              className={`lobby-pill lobby-pill-mode${config.playMode === 'solo' ? ' active' : ''}`}
               onClick={() => onChangePlayMode('solo')}
             >
               <span className="pill-emoji">🧘</span>
@@ -129,7 +135,7 @@ export function StartOverlay({
             </button>
             <button
               type="button"
-              className={`lobby-pill${config.playMode === 'battle' ? ' active battle' : ''}`}
+              className={`lobby-pill lobby-pill-mode${config.playMode === 'battle' ? ' active battle' : ''}`}
               onClick={() => onChangePlayMode('battle')}
             >
               <span className="pill-emoji">🏆</span>
@@ -138,7 +144,7 @@ export function StartOverlay({
           </div>
 
           {config.playMode === 'battle' && (
-            <div className="lobby-pill-row lobby-submode-row">
+            <div className="lobby-pill-row lobby-grid-4 lobby-submode-row">
               {BATTLE_SUB_MODES.map((sub) => (
                 <button
                   key={sub.id}
@@ -146,7 +152,7 @@ export function StartOverlay({
                   className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}`}
                   onClick={() => onChangeBattleSubMode(sub.id)}
                 >
-                  {sub.icon} {sub.label}
+                  {sub.icon} {SHORT_BATTLE_LABELS[sub.id]}
                 </button>
               ))}
             </div>

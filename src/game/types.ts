@@ -194,6 +194,18 @@ export interface ScorePopup {
   color: string;
 }
 
+export interface ServingTray {
+  x: number;
+  y: number;
+  startY: number;
+  name: string;
+  icon: string;
+  ingredientColors: readonly number[];
+  rewardPoints: number;
+  elapsed: number;
+  duration: number;
+}
+
 export interface GameStats {
   popped: number;
   dropped: number;
@@ -244,6 +256,7 @@ export interface RenderScene {
   particles: readonly Particle[];
   steamPuffs: readonly SteamPuff[];
   popups: readonly ScorePopup[];
+  servingTrays: readonly ServingTray[];
   currentBall: Ball | null;
   nextBall: Ball | null;
   projectile: Projectile | null;
