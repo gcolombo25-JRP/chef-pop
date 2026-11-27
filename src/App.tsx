@@ -3,23 +3,34 @@ import { EndOverlay } from './components/EndOverlay';
 import { GameCanvas } from './components/GameCanvas';
 import { HudBottom } from './components/HudBottom';
 import { HudTop } from './components/HudTop';
+import { KakaoCardModal } from './components/KakaoCardModal';
 import { RecipeBar } from './components/RecipeBar';
 import { StartOverlay } from './components/StartOverlay';
 import { ChefPopEngine } from './game/engine';
 import {
   enterFullscreen,
+  exitFullscreen,
   isFullscreen,
   isFullscreenSupported,
   toggleFullscreen,
 } from './game/fullscreen';
-import { parseInviteFromUrl, shareKakaoInvite } from './game/invite';
-import type { BattleSubMode, DifficultyId, GameConfig, HudSnapshot, PlayMode, ThemeId } from './game/types';
+import { parseInviteFromUrl } from './game/invite';
+import type { KakaoCardData, KakaoCardKind } from './game/shareCard';
+import type {
+  BattleSubMode,
+  DifficultyId,
+  GameConfig,
+  HudSnapshot,
+  PlayMode,
+  ThemeId,
+} from './game/types';
 
 export function App() {
   const [initialInvite] = useState(() => parseInviteFromUrl());
   const [config, setConfig] = useState<GameConfig>(initialInvite.config);
-  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
-  const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
+  const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
+
   const [fullscreenActive, setFullscreenActive] = useState(() => isFullscreen());
   const fullscreenSupported = isFullscreenSupported();
 
@@ -92,9 +103,7 @@ export function App() {
   }, []);
 
   const handleStart = useCallback(() => {
-    setInviteNotice(null);
-    setShareNotice(null);
-    // 모바일 브라우저(크롬 등)에서 시작 시 자동으로 상단 주소바·하단 시스템 바 숨김 시도
+    setCardModal(null);
     void enterFullscreen();
     engine.startGame(config);
   }, [engine, config]);
@@ -104,8 +113,7 @@ export function App() {
   }, []);
 
   const handleRestart = useCallback(() => {
-    setShareNotice(null);
-    // 초대받은 시드가 있으면 유지, 아니면 새 시드로 재시작
+    setCardModal(null);
     engine.startGame({
       ...config,
       seed: initialInvite.isInvited ? config.seed : undefined,
@@ -113,44 +121,53 @@ export function App() {
   }, [engine, config, initialInvite.isInvited]);
 
   const handleReturnLobby = useCallback(() => {
-    setShareNotice(null);
+    setCardModal(null);
     engine.returnToLobby();
   }, [engine]);
 
-  const handleSendInvite = useCallback(async () => {
+  const handleExitGame = useCallback(() => {
+    setCardModal(null);
+    void exitFullscreen();
+    engine.returnToLobby();
+  }, [engine]);
+
+  const handleOpenInviteCard = useCallback(() => {
     const battleSeed = config.seed ?? Math.floor(100000 + Math.random() * 899999);
     const nextConfig: GameConfig = { ...config, playMode: 'battle', seed: battleSeed };
     setConfig(nextConfig);
-
-    const result = await shareKakaoInvite(nextConfig, battleSeed);
-    if (result === 'shared') {
-      setInviteNotice(`📩 카톡 초청장 발송 완료! (동일 시드 #${battleSeed})`);
-    } else if (result === 'copied') {
-      setInviteNotice(`📋 초청장 복사 완료! 카톡방에 붙여넣기 하세요 (시드 #${battleSeed})`);
-    } else {
-      setInviteNotice(`⚔️ 시드 #${battleSeed} 준비 완료 — 주소창을 공유해 주세요`);
-    }
+    setCardAllowSwitch(false);
+    setCardModal({
+      kind: 'invite',
+      themeId: nextConfig.themeId,
+      difficultyId: nextConfig.difficultyId,
+      playMode: 'battle',
+      battleSubMode: nextConfig.battleSubMode,
+      seed: battleSeed,
+    });
   }, [config]);
 
-  const handleShareResult = useCallback(async () => {
-    if (!hud.endSummary) return;
-    const result = await shareKakaoInvite(
-      {
+  const handleOpenEndCard = useCallback(
+    (kind: KakaoCardKind) => {
+      if (!hud.endSummary) return;
+      setCardAllowSwitch(true);
+      setCardModal({
+        kind,
         themeId: hud.endSummary.themeId,
         difficultyId: hud.endSummary.difficultyId,
-        playMode: 'battle',
+        playMode: hud.endSummary.playMode,
         battleSubMode: hud.endSummary.battleSubMode,
         seed: hud.endSummary.seed,
-      },
-      hud.endSummary.seed,
-      hud.endSummary.finalScore,
-    );
-    if (result === 'shared') {
-      setShareNotice('📩 결과 도전장을 공유했습니다!');
-    } else if (result === 'copied') {
-      setShareNotice('📋 결과 도전장이 복사됐어요! 카톡방에 붙여넣기 하세요.');
-    }
-  }, [hud.endSummary]);
+        score: hud.endSummary.finalScore,
+        bestScore: hud.endSummary.bestScore,
+        stats: hud.endSummary.stats,
+      });
+    },
+    [hud.endSummary],
+  );
+
+  const handleSwitchCardKind = useCallback((nextKind: KakaoCardKind) => {
+    setCardModal((prev) => (prev ? { ...prev, kind: nextKind } : null));
+  }, []);
 
   const handleUseItem = useCallback(
     (idx: 0 | 1) => {
@@ -191,7 +208,6 @@ export function App() {
         <StartOverlay
           config={config}
           isInvited={initialInvite.isInvited}
-          inviteNotice={inviteNotice}
           fullscreenActive={fullscreenActive}
           fullscreenSupported={fullscreenSupported}
           onToggleFullscreen={handleToggleFullscreen}
@@ -200,7 +216,7 @@ export function App() {
           onChangePlayMode={handleChangePlayMode}
           onChangeBattleSubMode={handleChangeBattleSubMode}
           onStart={handleStart}
-          onSendInvite={handleSendInvite}
+          onOpenInviteCard={handleOpenInviteCard}
         />
       ) : (
         <>
@@ -236,13 +252,21 @@ export function App() {
           {hud.state === 'ended' && hud.endSummary && (
             <EndOverlay
               summary={hud.endSummary}
-              shareNotice={shareNotice}
               onRestart={handleRestart}
-              onReturnLobby={handleReturnLobby}
-              onShareResult={handleShareResult}
+              onExit={handleExitGame}
+              onOpenCard={handleOpenEndCard}
             />
           )}
         </>
+      )}
+
+      {cardModal && (
+        <KakaoCardModal
+          data={cardModal}
+          allowSwitchKind={cardAllowSwitch}
+          onChangeKind={handleSwitchCardKind}
+          onClose={() => setCardModal(null)}
+        />
       )}
     </div>
   );

@@ -1,21 +1,15 @@
+import type { KakaoCardKind } from '../game/shareCard';
 import { BATTLE_SUB_MODES, DIFFICULTIES, THEMES } from '../game/themes';
 import type { EndSummary } from '../game/types';
 
 interface EndOverlayProps {
   summary: EndSummary;
-  shareNotice: string | null;
   onRestart: () => void;
-  onReturnLobby: () => void;
-  onShareResult: () => void;
+  onExit: () => void;
+  onOpenCard: (kind: KakaoCardKind) => void;
 }
 
-export function EndOverlay({
-  summary,
-  shareNotice,
-  onRestart,
-  onReturnLobby,
-  onShareResult,
-}: EndOverlayProps) {
+export function EndOverlay({ summary, onRestart, onExit, onOpenCard }: EndOverlayProps) {
   const theme = THEMES[summary.themeId];
   const diff = DIFFICULTIES[summary.difficultyId];
   const sub = BATTLE_SUB_MODES.find((s) => s.id === summary.battleSubMode);
@@ -55,18 +49,28 @@ export function EndOverlay({
         <strong>{summary.stats.dropped}개</strong>
       </div>
 
-      {shareNotice && <div className="invite-notice">{shareNotice}</div>}
-
       <div className="end-actions">
-        <button type="button" className="btn-primary" onClick={onRestart}>
-          🔥 다시 도전하기
-        </button>
+        {/* [다시 도전하기] 옆에 [종 료] 버튼 배치 */}
         <div className="cta-row dual">
-          <button type="button" className="btn-secondary" onClick={onReturnLobby}>
-            🏠 테마/로비
+          <button type="button" className="btn-primary btn-cta-main" onClick={onRestart}>
+            🔥 다시 도전하기
           </button>
-          <button type="button" className="btn-kakao" onClick={onShareResult}>
-            📩 카톡 도전장
+          <button type="button" className="btn-exit" onClick={onExit}>
+            🚪 종 료
+          </button>
+        </div>
+
+        {/* 카드형 카톡 도전장 / 카톡 실력 자랑 */}
+        <div className="cta-row dual">
+          <button
+            type="button"
+            className="btn-kakao-challenge"
+            onClick={() => onOpenCard('challenge')}
+          >
+            ⚔️ 카톡 도전장
+          </button>
+          <button type="button" className="btn-kakao" onClick={() => onOpenCard('brag')}>
+            👑 실력 자랑
           </button>
         </div>
       </div>

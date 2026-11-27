@@ -120,7 +120,7 @@ const TANGHULU_COLORS: readonly ColorDef[] = [
   { id: 2, fill: '#2ee86c', glow: '#a3ffbe', ingredient: 'shinemuscat', name: '샤인머스캣' },
   { id: 3, fill: '#ffd43b', glow: '#fff099', ingredient: 'tangerine', name: '귤' },
   { id: 4, fill: '#b537ff', glow: '#e0a8ff', ingredient: 'grape', name: '포도' },
-  { id: 5, fill: '#ff8c1a', glow: '#ffc478', ingredient: 'pineapple', name: '파인애플' },
+  { id: 5, fill: '#00c9a7', glow: '#7efce6', ingredient: 'pineapple', name: '파인애플' },
   { id: 6, fill: '#ff4da6', glow: '#ffa8d4', ingredient: 'cherry', name: '체리' },
   { id: 7, fill: '#d99a52', glow: '#f5cfa0', ingredient: 'peanut', name: '땅콩' },
 ];

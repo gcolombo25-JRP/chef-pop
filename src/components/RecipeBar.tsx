@@ -34,14 +34,44 @@ export function RecipeBar({
 
   return (
     <div className={`recipe-bar${recipe.justCompletedName ? ' celebrate' : ''}`}>
-      <div className="recipe-title-group">
-        <span className="recipe-icon">{recipe.icon}</span>
-        <span className="recipe-name">{recipe.name}</span>
-        <span className="recipe-bonus">+{recipe.bonusScore.toLocaleString()}</span>
-        <span className="recipe-bonus-extra">+50%</span>
+      {/* 윗줄: 제시(추천) 요리명 + 보상 + 우측 전체화면/로비 버튼 */}
+      <div className="recipe-top-row">
+        <div className="recipe-title-group">
+          <span className="recipe-icon">{recipe.icon}</span>
+          <span className="recipe-name">{recipe.name}</span>
+          <span className="recipe-bonus">+{recipe.bonusScore.toLocaleString()}</span>
+          <span className="recipe-bonus-extra">+50%</span>
+        </div>
+
+        <div className="recipe-actions-group">
+          {showLobbyBtn && fullscreenSupported && (
+            <button
+              type="button"
+              className="lobby-mini-btn"
+              onClick={onToggleFullscreen}
+              title={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+              aria-label={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+            >
+              {fullscreenActive ? '🗗' : '⛶'}
+            </button>
+          )}
+          {showLobbyBtn && (
+            <button
+              type="button"
+              className="lobby-mini-btn"
+              onClick={onReturnLobby}
+              title="로비 / 테마 변경"
+              aria-label="로비로 돌아가기"
+            >
+              🏠
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="recipe-right-group">
+      {/* 아랫줄: 제시 요리 바로 밑에 레시피 재료 배치 (완료=선명 / 부족=흐리게) */}
+      <div className="recipe-bottom-row">
+        <span className="recipe-sub-label">레시피</span>
         <div className="recipe-chips">
           {recipe.items.map((item) => {
             const done = item.current >= item.required;
@@ -50,7 +80,9 @@ export function RecipeBar({
                 key={item.colorId}
                 className={`recipe-chip${done ? ' done' : ' missing'}`}
                 style={{ borderColor: done ? '#00ff87' : item.fill }}
-                title={done ? `${item.name} 완료` : `${item.name} 부족 (${item.current}/${item.required})`}
+                title={
+                  done ? `${item.name} 완료` : `${item.name} 부족 (${item.current}/${item.required})`
+                }
               >
                 <span className="recipe-dot" style={{ backgroundColor: item.fill }} />
                 <span>{item.name}</span>
@@ -61,30 +93,6 @@ export function RecipeBar({
             );
           })}
         </div>
-
-        {showLobbyBtn && fullscreenSupported && (
-          <button
-            type="button"
-            className="lobby-mini-btn"
-            onClick={onToggleFullscreen}
-            title={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
-            aria-label={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
-          >
-            {fullscreenActive ? '🗗' : '⛶'}
-          </button>
-        )}
-
-        {showLobbyBtn && (
-          <button
-            type="button"
-            className="lobby-mini-btn"
-            onClick={onReturnLobby}
-            title="로비 / 테마 변경"
-            aria-label="로비로 돌아가기"
-          >
-            🏠
-          </button>
-        )}
       </div>
     </div>
   );

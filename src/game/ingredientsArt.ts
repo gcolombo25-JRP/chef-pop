@@ -511,37 +511,64 @@ export function drawIngredient(
     }
 
     case 'pineapple': {
-      // 파인애플 몸통
-      const grad = ctx.createRadialGradient(-s * 0.18, 0, s * 0.1, 0, s * 0.16, s * 0.72);
-      grad.addColorStop(0, '#ffe066');
-      grad.addColorStop(0.55, '#ff922b');
-      grad.addColorStop(1, '#c94a00');
-      ctx.fillStyle = grad;
+      // 귤과 확실히 구별되도록 풍성한 진초록·청록 왕관 잎을 크게 강조한 파인애플!
+      // 뒷쪽 양옆 초록 잎사귀 (넓게 펼쳐진 열대 왕관)
+      ctx.fillStyle = '#0ca678';
       ctx.beginPath();
-      ctx.ellipse(0, s * 0.2, s * 0.56, s * 0.58, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 격자 무늬
-      ctx.strokeStyle = 'rgba(130, 48, 0, 0.42)';
-      ctx.lineWidth = Math.max(1.1, s * 0.06);
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.34, -s * 0.1);
-      ctx.lineTo(s * 0.34, s * 0.52);
-      ctx.moveTo(s * 0.34, -s * 0.1);
-      ctx.lineTo(-s * 0.34, s * 0.52);
-      ctx.stroke();
-
-      // 뾰족 초록 왕관 잎
-      ctx.fillStyle = '#2ee57a';
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.32);
-      ctx.lineTo(-s * 0.38, -s * 0.58);
-      ctx.lineTo(-s * 0.14, -s * 0.52);
-      ctx.lineTo(0, -s * 0.84);
-      ctx.lineTo(s * 0.14, -s * 0.52);
-      ctx.lineTo(s * 0.38, -s * 0.58);
+      ctx.moveTo(0, -s * 0.14);
+      ctx.lineTo(-s * 0.72, -s * 0.52);
+      ctx.lineTo(-s * 0.3, -s * 0.44);
+      ctx.lineTo(-s * 0.48, -s * 0.84);
+      ctx.lineTo(-s * 0.12, -s * 0.56);
+      ctx.lineTo(0, -s * 0.94);
+      ctx.lineTo(s * 0.12, -s * 0.56);
+      ctx.lineTo(s * 0.48, -s * 0.84);
+      ctx.lineTo(s * 0.3, -s * 0.44);
+      ctx.lineTo(s * 0.72, -s * 0.52);
       ctx.closePath();
       ctx.fill();
+
+      // 앞쪽 밝은 에메랄드-라임 잎 하이라이트
+      ctx.fillStyle = '#20e39b';
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.16);
+      ctx.lineTo(-s * 0.46, -s * 0.56);
+      ctx.lineTo(-s * 0.16, -s * 0.46);
+      ctx.lineTo(0, -s * 0.86);
+      ctx.lineTo(s * 0.16, -s * 0.46);
+      ctx.lineTo(s * 0.46, -s * 0.56);
+      ctx.closePath();
+      ctx.fill();
+
+      // 파인애플 황금-청록 테두리 몸통 (아래쪽으로 내려 왕관 비중 강조)
+      const grad = ctx.createRadialGradient(-s * 0.16, s * 0.18, s * 0.08, 0, s * 0.32, s * 0.62);
+      grad.addColorStop(0, '#ffe066');
+      grad.addColorStop(0.55, '#f59f00');
+      grad.addColorStop(1, '#b85a00');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.32, s * 0.52, s * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 선명한 파인애플 다이아몬드 격자 무늬 + 초록 테두리
+      ctx.strokeStyle = '#099268';
+      ctx.lineWidth = Math.max(1.4, s * 0.08);
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.32, s * 0.52, s * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(110, 40, 0, 0.55)';
+      ctx.lineWidth = Math.max(1.2, s * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.32, s * 0.06);
+      ctx.lineTo(s * 0.32, s * 0.6);
+      ctx.moveTo(s * 0.32, s * 0.06);
+      ctx.lineTo(-s * 0.32, s * 0.6);
+      ctx.moveTo(-s * 0.42, s * 0.34);
+      ctx.lineTo(s * 0.06, s * 0.76);
+      ctx.moveTo(s * 0.42, s * 0.34);
+      ctx.lineTo(-s * 0.06, s * 0.76);
+      ctx.stroke();
       break;
     }
 
