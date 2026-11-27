@@ -237,6 +237,7 @@ export interface HudSnapshot {
 
 export interface RenderScene {
   themeId: ThemeId;
+  canvasHeight: number;
   grid: Grid;
   ceilingY: number;
   fallingBalls: readonly FallingBall[];

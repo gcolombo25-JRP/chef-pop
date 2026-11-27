@@ -163,33 +163,7 @@ export function App() {
 
   return (
     <div className={shellClasses}>
-      <HudTop
-        score={hud.score}
-        bestScore={hud.bestScore}
-        targetScore={hud.targetScore}
-        combo={hud.combo}
-        timeLeftSec={hud.timeLeftSec}
-        isUrgent={hud.isUrgent}
-        isCritical={hud.isCritical}
-        hintActive={hud.hintActive}
-        bgmMuted={audioPrefs.bgmMuted}
-        sfxMuted={audioPrefs.sfxMuted}
-        onToggleBgm={handleToggleBgm}
-        onToggleSfx={handleToggleSfx}
-      />
-
-      <RecipeBar
-        themeId={hud.state === 'idle' ? config.themeId : hud.themeId}
-        recipe={hud.recipe}
-        showLobbyBtn={hud.state === 'playing'}
-        onReturnLobby={handleReturnLobby}
-      />
-
-      <GameCanvas engine={engine} toastText={toastText} toastVisible={toastVisible} />
-
-      <HudBottom gaugePct={hud.gaugePct} items={hud.items} onUseItem={handleUseItem} />
-
-      {hud.state === 'idle' && (
+      {hud.state === 'idle' ? (
         <StartOverlay
           config={config}
           isInvited={initialInvite.isInvited}
@@ -201,15 +175,44 @@ export function App() {
           onStart={handleStart}
           onSendInvite={handleSendInvite}
         />
-      )}
-      {hud.state === 'ended' && hud.endSummary && (
-        <EndOverlay
-          summary={hud.endSummary}
-          shareNotice={shareNotice}
-          onRestart={handleRestart}
-          onReturnLobby={handleReturnLobby}
-          onShareResult={handleShareResult}
-        />
+      ) : (
+        <>
+          <HudTop
+            score={hud.score}
+            bestScore={hud.bestScore}
+            targetScore={hud.targetScore}
+            combo={hud.combo}
+            timeLeftSec={hud.timeLeftSec}
+            isUrgent={hud.isUrgent}
+            isCritical={hud.isCritical}
+            hintActive={hud.hintActive}
+            bgmMuted={audioPrefs.bgmMuted}
+            sfxMuted={audioPrefs.sfxMuted}
+            onToggleBgm={handleToggleBgm}
+            onToggleSfx={handleToggleSfx}
+          />
+
+          <RecipeBar
+            themeId={hud.themeId}
+            recipe={hud.recipe}
+            showLobbyBtn={hud.state === 'playing'}
+            onReturnLobby={handleReturnLobby}
+          />
+
+          <GameCanvas engine={engine} toastText={toastText} toastVisible={toastVisible} />
+
+          <HudBottom gaugePct={hud.gaugePct} items={hud.items} onUseItem={handleUseItem} />
+
+          {hud.state === 'ended' && hud.endSummary && (
+            <EndOverlay
+              summary={hud.endSummary}
+              shareNotice={shareNotice}
+              onRestart={handleRestart}
+              onReturnLobby={handleReturnLobby}
+              onShareResult={handleShareResult}
+            />
+          )}
+        </>
       )}
     </div>
   );

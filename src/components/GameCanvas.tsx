@@ -10,17 +10,34 @@ interface GameCanvasProps {
 }
 
 export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps) {
+  const wrapRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    const wrap = wrapRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!wrap || !canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(CANVAS_WIDTH * dpr);
-    canvas.height = Math.round(CANVAS_HEIGHT * dpr);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let logicalH = CANVAS_HEIGHT;
+
+    const syncSize = () => {
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // 가로 400 기준 원형 구슬 비율을 100% 유지하면서 상하 여백이 생기지 않도록 높이를 동적 맞춤
+      logicalH = Math.max(520, Math.min(760, Math.round(CANVAS_WIDTH * (rect.height / rect.width))));
+      engine.setViewportHeight(logicalH);
+      canvas.width = Math.round(CANVAS_WIDTH * dpr);
+      canvas.height = Math.round(logicalH * dpr);
+    };
+
+    syncSize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
+    ro?.observe(wrap);
 
     let activePointerId: number | null = null;
 
@@ -28,7 +45,7 @@ export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps)
       const rect = canvas.getBoundingClientRect();
       return {
         x: ((clientX - rect.left) / rect.width) * CANVAS_WIDTH,
-        y: ((clientY - rect.top) / rect.height) * CANVAS_HEIGHT,
+        y: ((clientY - rect.top) / rect.height) * logicalH,
       };
     };
 
@@ -40,7 +57,7 @@ export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps)
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
-        // ignore if pointer capture is unsupported
+        // ignore if unsupported
       }
       engine.handlePointerDown(toCanvasPoint(e.clientX, e.clientY));
     };
@@ -96,6 +113,7 @@ export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps)
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -105,7 +123,7 @@ export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps)
   }, [engine]);
 
   return (
-    <main className="canvas-wrap">
+    <main ref={wrapRef} className="canvas-wrap">
       <div className={`banner-toast${toastVisible ? ' show' : ''}`}>{toastText}</div>
       <canvas ref={canvasRef} className="game-canvas" />
     </main>

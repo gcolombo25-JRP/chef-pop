@@ -1,18 +1,12 @@
 import {
   BUBBLE_RADIUS,
-  CANVAS_HEIGHT,
   CANVAS_WIDTH,
   CRITICAL_TIME_SEC,
-  DEADLINE_Y,
   LAUNCHER_X,
-  LAUNCHER_Y,
   POT_HEIGHT,
-  POT_RIM_Y,
   POT_WIDTH,
   POT_X,
-  POT_Y,
   SWAP_PREVIEW_X,
-  SWAP_PREVIEW_Y,
   URGENT_TIME_SEC,
 } from './constants';
 import { gridToPixel } from './grid';
@@ -290,12 +284,14 @@ function drawFallingItem(ctx: CanvasRenderingContext2D, themeId: ThemeId, item: 
 function drawVesselBack(
   ctx: CanvasRenderingContext2D,
   themeId: ThemeId,
+  potY: number,
+  potRimY: number,
   potBounce: number,
   feverActive: boolean,
   elapsedTime: number,
 ): void {
   const halfW = POT_WIDTH / 2;
-  const bottomY = POT_Y + POT_HEIGHT / 2;
+  const bottomY = potY + POT_HEIGHT / 2;
   const scaleX = 1 + potBounce * 0.14;
   const scaleY = 1 - potBounce * 0.12;
 
@@ -325,26 +321,26 @@ function drawVesselBack(
     ctx.strokeStyle = themeId === 'tanghulu' ? '#ffd6ec' : '#adb5bd';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(POT_X - halfW - 2, POT_RIM_Y + 13, 10, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.arc(POT_X - halfW - 2, potRimY + 13, 10, Math.PI * 0.55, Math.PI * 1.45);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(POT_X + halfW + 2, POT_RIM_Y + 13, 10, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.arc(POT_X + halfW + 2, potRimY + 13, 10, -Math.PI * 0.45, Math.PI * 0.45);
     ctx.stroke();
   }
 
   // 입구 내부
   ctx.fillStyle = themeId === 'cocktail' ? '#101c3a' : '#2d140c';
   ctx.beginPath();
-  ctx.ellipse(POT_X, POT_RIM_Y, halfW, 11, 0, 0, Math.PI * 2);
+  ctx.ellipse(POT_X, potRimY, halfW, 11, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // 테마별 내부 액체 (육수 / 설탕 시럽 / 네온 칵테일)
   const brothGrad = ctx.createRadialGradient(
     POT_X,
-    POT_RIM_Y + 1,
+    potRimY + 1,
     4,
     POT_X,
-    POT_RIM_Y + 1,
+    potRimY + 1,
     halfW - 4,
   );
   if (feverActive) {
@@ -366,7 +362,7 @@ function drawVesselBack(
   }
   ctx.fillStyle = brothGrad;
   ctx.beginPath();
-  ctx.ellipse(POT_X, POT_RIM_Y + 2, halfW - 5, 8.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(POT_X, potRimY + 2, halfW - 5, 8.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // 기포 애니메이션
@@ -375,7 +371,7 @@ function drawVesselBack(
   for (let i = 0; i < 3; i++) {
     const phase = (elapsedTime * 1.4 + i * 0.37) % 1;
     const bx = POT_X + (i - 1) * 20 + Math.sin(elapsedTime * 2 + i) * 3;
-    const by = POT_RIM_Y + 2 + (i % 2 === 0 ? -1.5 : 1.5);
+    const by = potRimY + 2 + (i % 2 === 0 ? -1.5 : 1.5);
     const br = 2 + phase * 4.5;
     ctx.globalAlpha = 1 - phase;
     ctx.beginPath();
@@ -387,7 +383,7 @@ function drawVesselBack(
   ctx.strokeStyle = themeId === 'cocktail' ? '#80f3ff' : '#ced4da';
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.ellipse(POT_X, POT_RIM_Y, halfW, 11, 0, Math.PI, Math.PI * 2);
+  ctx.ellipse(POT_X, potRimY, halfW, 11, 0, Math.PI, Math.PI * 2);
   ctx.stroke();
 
   ctx.restore();
@@ -396,12 +392,14 @@ function drawVesselBack(
 function drawVesselFront(
   ctx: CanvasRenderingContext2D,
   themeId: ThemeId,
+  potY: number,
+  potRimY: number,
   potBounce: number,
   potCount: number,
   feverActive: boolean,
 ): void {
   const halfW = POT_WIDTH / 2;
-  const bottomY = POT_Y + POT_HEIGHT / 2;
+  const bottomY = potY + POT_HEIGHT / 2;
   const scaleX = 1 + potBounce * 0.14;
   const scaleY = 1 - potBounce * 0.12;
   const theme = THEMES[themeId];
@@ -411,7 +409,7 @@ function drawVesselFront(
   ctx.scale(scaleX, scaleY);
   ctx.translate(-POT_X, -bottomY);
 
-  const bodyGrad = ctx.createLinearGradient(POT_X - halfW, POT_RIM_Y, POT_X + halfW, bottomY);
+  const bodyGrad = ctx.createLinearGradient(POT_X - halfW, potRimY, POT_X + halfW, bottomY);
   if (feverActive) {
     bodyGrad.addColorStop(0, '#ff4d94');
     bodyGrad.addColorStop(0.45, '#d61f69');
@@ -432,46 +430,45 @@ function drawVesselFront(
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.moveTo(POT_X - halfW, POT_RIM_Y);
+  ctx.moveTo(POT_X - halfW, potRimY);
   if (themeId === 'cocktail') {
-    // 칵테일 셰이커(살짝 테이퍼드 실루엣)
     ctx.lineTo(POT_X - halfW + 14, bottomY);
     ctx.lineTo(POT_X + halfW - 14, bottomY);
-    ctx.lineTo(POT_X + halfW, POT_RIM_Y);
+    ctx.lineTo(POT_X + halfW, potRimY);
   } else {
     ctx.quadraticCurveTo(POT_X - halfW - 2, bottomY - 2, POT_X - halfW + 18, bottomY);
     ctx.lineTo(POT_X + halfW - 18, bottomY);
-    ctx.quadraticCurveTo(POT_X + halfW + 2, bottomY - 2, POT_X + halfW, POT_RIM_Y);
+    ctx.quadraticCurveTo(POT_X + halfW + 2, bottomY - 2, POT_X + halfW, potRimY);
   }
-  ctx.ellipse(POT_X, POT_RIM_Y, halfW, 11, 0, 0, Math.PI);
+  ctx.ellipse(POT_X, potRimY, halfW, 11, 0, 0, Math.PI);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
   ctx.beginPath();
-  ctx.ellipse(POT_X - halfW * 0.52, POT_Y + 4, 7, 15, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(POT_X - halfW * 0.52, potY + 4, 7, 15, -0.15, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = themeId === 'cocktail' ? '#80f3ff' : '#f1f3f5';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(POT_X, POT_RIM_Y, halfW, 11, 0, 0, Math.PI);
+  ctx.ellipse(POT_X, potRimY, halfW, 11, 0, 0, Math.PI);
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = '900 11px sans-serif';
+  ctx.font = '900 12px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
     potCount > 0 ? `${theme.vesselIcon} ${potCount}` : `${theme.vesselIcon} ${theme.vesselLabel}`,
     POT_X,
-    POT_Y + 7,
+    potY + 7,
   );
 
   ctx.restore();
 }
 
-function drawAimLine(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
+function drawAimLine(ctx: CanvasRenderingContext2D, scene: RenderScene, launcherY: number): void {
   if (!scene.isAiming || scene.projectile) return;
 
   ctx.save();
@@ -483,7 +480,7 @@ function drawAimLine(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
   ctx.beginPath();
 
   let x = LAUNCHER_X;
-  let y = LAUNCHER_Y;
+  let y = launcherY;
   let dx = Math.cos(scene.aimAngle);
   let dy = Math.sin(scene.aimAngle);
   ctx.moveTo(x, y);
@@ -527,7 +524,7 @@ function drawUrgencyBackdrop(ctx: CanvasRenderingContext2D, scene: RenderScene):
   if (isCritical) {
     ctx.save();
     const popScale = 1 + scene.urgentPulse * 0.28;
-    ctx.translate(CANVAS_WIDTH / 2, CANVAS_HEIGHT * 0.56);
+    ctx.translate(CANVAS_WIDTH / 2, scene.canvasHeight * 0.56);
     ctx.scale(popScale, popScale);
     ctx.font = '900 132px sans-serif';
     ctx.textAlign = 'center';
@@ -538,9 +535,14 @@ function drawUrgencyBackdrop(ctx: CanvasRenderingContext2D, scene: RenderScene):
   }
 }
 
-function drawUrgencyOverlay(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
+function drawUrgencyOverlay(
+  ctx: CanvasRenderingContext2D,
+  scene: RenderScene,
+  deadlineY: number,
+): void {
   if (!scene.isPlaying || scene.timeLeft > URGENT_TIME_SEC) return;
 
+  const H = scene.canvasHeight;
   const urgency = Math.min(1, (URGENT_TIME_SEC - scene.timeLeft) / URGENT_TIME_SEC);
   const isCritical = scene.timeLeft <= CRITICAL_TIME_SEC;
   const heartbeat = 0.5 + 0.5 * Math.sin(scene.elapsedTime * (isCritical ? 11 : 6.5));
@@ -551,39 +553,46 @@ function drawUrgencyOverlay(ctx: CanvasRenderingContext2D, scene: RenderScene): 
 
   const vig = ctx.createRadialGradient(
     CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2,
+    H / 2,
     CANVAS_WIDTH * 0.28,
     CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2,
-    CANVAS_HEIGHT * 0.68,
+    H / 2,
+    H * 0.68,
   );
   vig.addColorStop(0, 'rgba(255, 25, 65, 0)');
   vig.addColorStop(0.7, `rgba(255, 25, 65, ${edgeAlpha * 0.35})`);
   vig.addColorStop(1, `rgba(255, 20, 60, ${Math.min(0.68, edgeAlpha)})`);
   ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  ctx.fillRect(0, 0, CANVAS_WIDTH, H);
 
   ctx.strokeStyle = `rgba(255, 59, 92, ${0.35 + heartbeat * 0.4 + scene.urgentPulse * 0.25})`;
   ctx.lineWidth = isCritical ? 6 : 3.5;
-  ctx.strokeRect(1.5, 1.5, CANVAS_WIDTH - 3, CANVAS_HEIGHT - 3);
+  ctx.strokeRect(1.5, 1.5, CANVAS_WIDTH - 3, H - 3);
 
   const badgeAlpha = 0.65 + heartbeat * 0.35;
   ctx.globalAlpha = badgeAlpha;
   ctx.fillStyle = isCritical ? '#ff2a55' : '#ff6b35';
-  ctx.font = '900 11px sans-serif';
+  ctx.font = '900 13px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
   ctx.fillText(
     isCritical ? '🚨 LAST SPURT! HURRY! 🚨' : '⏰ HURRY UP! 시간 임박!',
     CANVAS_WIDTH / 2,
-    DEADLINE_Y - 6,
+    deadlineY - 6,
   );
 
   ctx.restore();
 }
 
 export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
-  ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  const H = scene.canvasHeight;
+  const launcherY = H - 46;
+  const deadlineY = launcherY - 46;
+  const swapPreviewY = launcherY + 6;
+  const potY = H - 34;
+  const potRimY = potY - 22;
+
+  ctx.clearRect(0, 0, CANVAS_WIDTH, H);
   ctx.save();
 
   if (scene.shakeTime > 0) {
@@ -611,8 +620,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 6]);
   ctx.beginPath();
-  ctx.moveTo(0, DEADLINE_Y);
-  ctx.lineTo(CANVAS_WIDTH, DEADLINE_Y);
+  ctx.moveTo(0, deadlineY);
+  ctx.lineTo(CANVAS_WIDTH, deadlineY);
   ctx.stroke();
   ctx.restore();
 
@@ -642,14 +651,14 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     }
   }
 
-  drawAimLine(ctx, scene);
+  drawAimLine(ctx, scene, launcherY);
 
   // 발사대 베이스
   ctx.save();
   ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(LAUNCHER_X, LAUNCHER_Y, 34, 0, Math.PI * 2);
+  ctx.arc(LAUNCHER_X, launcherY, 34, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
@@ -658,7 +667,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       ctx,
       scene.themeId,
       LAUNCHER_X,
-      LAUNCHER_Y,
+      launcherY,
       scene.currentBall.color,
       scene.currentBall.itemType,
     );
@@ -668,15 +677,15 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       ctx,
       scene.themeId,
       SWAP_PREVIEW_X,
-      SWAP_PREVIEW_Y,
+      swapPreviewY,
       scene.nextBall.color,
       scene.nextBall.itemType,
       0.66,
     );
-    ctx.fillStyle = '#8b9bb4';
-    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = '#a3b3cc';
+    ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SWAP', SWAP_PREVIEW_X, SWAP_PREVIEW_Y + 26);
+    ctx.fillText('SWAP', SWAP_PREVIEW_X, swapPreviewY + 27);
   }
 
   if (scene.projectile) {
@@ -691,13 +700,13 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   }
 
   // 테마별 하단 용기 2중 레이어 (뒷면 → 낙하물 → 앞면)
-  drawVesselBack(ctx, scene.themeId, scene.potBounce, scene.feverActive, scene.elapsedTime);
+  drawVesselBack(ctx, scene.themeId, potY, potRimY, scene.potBounce, scene.feverActive, scene.elapsedTime);
 
   for (const ball of scene.fallingBalls) {
     drawFallingItem(ctx, scene.themeId, ball);
   }
 
-  drawVesselFront(ctx, scene.themeId, scene.potBounce, scene.potCount, scene.feverActive);
+  drawVesselFront(ctx, scene.themeId, potY, potRimY, scene.potBounce, scene.potCount, scene.feverActive);
 
   // 김 / 스팀 / 쿨 미스트
   for (const s of scene.steamPuffs) {
@@ -725,13 +734,13 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   for (const p of scene.popups) {
     ctx.globalAlpha = Math.max(0, p.life);
     ctx.fillStyle = p.color;
-    ctx.font = '900 16px sans-serif';
+    ctx.font = '900 17px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(p.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;
 
-  drawUrgencyOverlay(ctx, scene);
+  drawUrgencyOverlay(ctx, scene, deadlineY);
 
   ctx.restore();
 }

@@ -7,7 +7,6 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   CRITICAL_TIME_SEC,
-  DEADLINE_Y,
   FEVER_COMBO_TRIGGER,
   FEVER_DURATION_SEC,
   GAME_DURATION_SEC,
@@ -16,18 +15,15 @@ import {
   INITIAL_ROWS,
   ITEM_TYPES,
   LAUNCHER_X,
-  LAUNCHER_Y,
   MASS_DROP_BONUS_THRESHOLD,
   MASS_DROP_TIME_BONUS_SEC,
   POT_GRAVITY,
-  POT_RIM_Y,
   POT_WIDTH,
   POT_X,
   PROJECTILE_SPEED,
   PROJECTILE_SUBSTEPS,
   RECIPE_COMPLETE_BONUS_RATE,
   SWAP_PREVIEW_X,
-  SWAP_PREVIEW_Y,
   TARGET_MOCK_SCORE,
   URGENT_TIME_SEC,
 } from './constants';
@@ -110,6 +106,7 @@ export class ChefPopEngine {
   private battleSubMode: BattleSubMode = '1v1';
   private currentSeed = Date.now();
   private targetScore = TARGET_MOCK_SCORE;
+  private canvasHeight = CANVAS_HEIGHT;
 
   private rng: () => number = createSeededRNG(Date.now());
   private state: GameState = 'idle';
@@ -179,6 +176,35 @@ export class ChefPopEngine {
   private getColorDef(colorId: number): ColorDef {
     const colors = this.getTheme().colors;
     return colors[colorId] ?? colors[0];
+  }
+
+  private get launcherY(): number {
+    return this.canvasHeight - 46;
+  }
+
+  private get deadlineY(): number {
+    return this.launcherY - 46;
+  }
+
+  private get swapPreviewY(): number {
+    return this.launcherY + 6;
+  }
+
+  private get potY(): number {
+    return this.canvasHeight - 34;
+  }
+
+  private get potRimY(): number {
+    return this.potY - 22;
+  }
+
+  public setViewportHeight(height: number): void {
+    const clamped = Math.max(520, Math.min(760, Math.round(height)));
+    this.canvasHeight = clamped;
+  }
+
+  public getViewportHeight(): number {
+    return this.canvasHeight;
   }
 
   public setCallbacks(callbacks: EngineCallbacks): void {
@@ -488,8 +514,8 @@ export class ChefPopEngine {
     if (this.state !== 'playing' || this.projectile) return;
     this.sfx.init();
 
-    const distLauncher = Math.hypot(pos.x - LAUNCHER_X, pos.y - LAUNCHER_Y);
-    const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - SWAP_PREVIEW_Y);
+    const distLauncher = Math.hypot(pos.x - LAUNCHER_X, pos.y - this.launcherY);
+    const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - this.swapPreviewY);
     if (
       (distLauncher < 36 || distSwapPreview < 26) &&
       this.currentBall &&
@@ -525,7 +551,7 @@ export class ChefPopEngine {
 
   private updateAim(pos: Point): void {
     const dx = pos.x - LAUNCHER_X;
-    const dy = pos.y - LAUNCHER_Y;
+    const dy = pos.y - this.launcherY;
 
     if (dy > 25) {
       this.isAiming = false;
@@ -553,7 +579,7 @@ export class ChefPopEngine {
     const shotHintKeys = this.hintActive ? new Set(this.highlightedCells) : new Set<string>();
     this.projectile = {
       x: LAUNCHER_X,
-      y: LAUNCHER_Y,
+      y: this.launcherY,
       vx: Math.cos(this.aimAngle) * PROJECTILE_SPEED,
       vy: Math.sin(this.aimAngle) * PROJECTILE_SPEED,
       color: this.currentBall.color,
@@ -630,7 +656,7 @@ export class ChefPopEngine {
     const maxLife = boost ? 0.9 + Math.random() * 0.45 : 1.15 + Math.random() * 0.55;
     this.steamPuffs.push({
       x,
-      y: POT_RIM_Y - 2,
+      y: this.potRimY - 2,
       vx: (Math.random() - 0.5) * 18,
       vy: -(boost ? 38 + Math.random() * 28 : 22 + Math.random() * 18),
       r: boost ? 7 + Math.random() * 5 : 5 + Math.random() * 4,
@@ -647,7 +673,7 @@ export class ChefPopEngine {
     countsForRecipe = false,
   ): void {
     const targetX = POT_X + (Math.random() - 0.5) * (POT_WIDTH * 0.44);
-    const targetY = POT_RIM_Y + 4;
+    const targetY = this.potRimY + 4;
     const dist = Math.hypot(targetX - x, targetY - y);
     const flightDuration =
       Math.max(0.46, Math.min(0.86, 0.38 + dist / 920)) + Math.random() * 0.08;
@@ -698,7 +724,7 @@ export class ChefPopEngine {
       this.addScore(
         totalReward,
         POT_X,
-        POT_RIM_Y - 28,
+        this.potRimY - 28,
         `${completed.icon} ${completed.name} +50%!`,
         1,
       );
@@ -708,8 +734,8 @@ export class ChefPopEngine {
         `${completed.icon} ${completed.name} 완성! +50% 보너스 (+${Math.round(totalReward * this.getDifficulty().scoreMultiplier).toLocaleString()}점)`,
       );
 
-      this.spawnPotSplash(POT_X, POT_RIM_Y - 4, '#ffd700', 18);
-      this.spawnParticles(POT_X, POT_RIM_Y - 10, '#fff3bf', 12);
+      this.spawnPotSplash(POT_X, this.potRimY - 4, '#ffd700', 18);
+      this.spawnParticles(POT_X, this.potRimY - 10, '#fff3bf', 12);
       for (let i = 0; i < 4; i++) {
         this.spawnSteamPuff(POT_X + (Math.random() - 0.5) * 44, true);
       }
@@ -849,7 +875,7 @@ export class ChefPopEngine {
     }
     if (!anyLeft) {
       this.sfx.allClear();
-      this.addScore(3000, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, '✨ ALL CLEAR!');
+      this.addScore(3000, CANVAS_WIDTH / 2, this.canvasHeight / 2, '✨ ALL CLEAR!');
       this.ceilingY = 0;
       this.fillRowsClustered(ALL_CLEAR_RESPAWN_ROWS);
     }
@@ -980,7 +1006,7 @@ export class ChefPopEngine {
       for (let cc = 0; cc < this.grid[rr].length; cc++) {
         if (this.grid[rr][cc]) {
           const pos = gridToPixel(rr, cc, this.ceilingY);
-          if (pos.y + BUBBLE_RADIUS >= DEADLINE_Y) {
+          if (pos.y + BUBBLE_RADIUS >= this.deadlineY) {
             this.endGame('데드라인 도달!');
             return;
           }
@@ -1203,12 +1229,12 @@ export class ChefPopEngine {
 
         if (b.elapsed >= b.flightDuration) {
           b.splashed = true;
-          b.y = POT_RIM_Y + 4;
+          b.y = this.potRimY + 4;
           this.potBounce = 1.0;
           this.potCount++;
           this.sfx.potSplash();
           const accent = b.kind === 'dish' ? '#ffd700' : this.getColorDef(b.color).glow;
-          this.spawnPotSplash(b.x, POT_RIM_Y, accent, b.kind === 'dish' ? 10 : 6);
+          this.spawnPotSplash(b.x, this.potRimY, accent, b.kind === 'dish' ? 10 : 6);
           this.spawnSteamPuff(b.x, true);
           this.spawnSteamPuff(b.x + (Math.random() - 0.5) * 18, true);
           if (b.countsForRecipe) {
@@ -1249,6 +1275,7 @@ export class ChefPopEngine {
   public render(ctx: CanvasRenderingContext2D): void {
     const scene: RenderScene = {
       themeId: this.themeId,
+      canvasHeight: this.canvasHeight,
       grid: this.grid,
       ceilingY: this.ceilingY,
       fallingBalls: this.fallingBalls,

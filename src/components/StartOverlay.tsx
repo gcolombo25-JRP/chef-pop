@@ -38,158 +38,164 @@ export function StartOverlay({
   const availableRecipes = getAvailableRecipes(config.themeId, config.difficultyId);
 
   return (
-    <div className="overlay start-overlay">
-      <div className="start-header-row">
-        <span className="title-badge">스냅팝 90 · 셰프 에디션 (v2.0)</span>
-        {isInvited && config.seed && (
-          <span className="invite-seed-badge">⚔️ 시드 #{config.seed}</span>
-        )}
-      </div>
-
-      <h1 className="game-title">스냅팝 90</h1>
-
-      {/* 1. 테마 선택 */}
-      <div className="lobby-section">
-        <div className="lobby-row-label">테마</div>
-        <div className="lobby-pill-row">
-          {THEME_LIST.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`lobby-pill${config.themeId === t.id ? ' active' : ''}`}
-              onClick={() => onChangeTheme(t.id)}
-            >
-              <span>{t.icon}</span>
-              <span>{t.label}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className="lobby-pill disabled"
-            disabled
-            title="추후 업데이트 예정"
-          >
-            <span>◐</span>
-            <span>자석</span>
-            <span className="soon-tag">예정</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. 식성 (난도) 선택 */}
-      <div className="lobby-section">
-        <div className="lobby-row-head">
-          <span className="lobby-row-label">식성</span>
-          <span className="lobby-row-meta">{diff.description}</span>
-        </div>
-        <div className="lobby-pill-row">
-          {DIFFICULTY_LIST.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              className={`lobby-pill diff-${d.id}${config.difficultyId === d.id ? ' active' : ''}`}
-              onClick={() => onChangeDifficulty(d.id)}
-            >
-              <span>{d.icon}</span>
-              <span>{d.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. 방식 (혼자 연습 / 대결 게임) */}
-      <div className="lobby-section">
-        <div className="lobby-row-label">방식</div>
-        <div className="lobby-pill-row lobby-mode-row">
-          <button
-            type="button"
-            className={`lobby-pill lobby-pill-wide${config.playMode === 'solo' ? ' active' : ''}`}
-            onClick={() => onChangePlayMode('solo')}
-          >
-            🧘 혼자 연습
-          </button>
-          <button
-            type="button"
-            className={`lobby-pill lobby-pill-wide${config.playMode === 'battle' ? ' active battle' : ''}`}
-            onClick={() => onChangePlayMode('battle')}
-          >
-            🏆 대결 게임
-          </button>
+    <div className="start-screen">
+      <div className="start-scroll-body">
+        <div className="start-header">
+          <div className="start-header-row">
+            <span className="title-badge">스냅팝 90 · 셰프 에디션</span>
+            {isInvited && config.seed && (
+              <span className="invite-seed-badge">⚔️ 시드 #{config.seed}</span>
+            )}
+          </div>
+          <h1 className="game-title">스냅팝 90</h1>
         </div>
 
-        {config.playMode === 'battle' && (
-          <div className="lobby-pill-row lobby-submode-row">
-            {BATTLE_SUB_MODES.map((sub) => (
+        {/* 1. 테마 선택 */}
+        <div className="lobby-section">
+          <div className="lobby-row-label">테마 선택</div>
+          <div className="lobby-pill-row lobby-grid-2">
+            {THEME_LIST.map((t) => (
               <button
-                key={sub.id}
+                key={t.id}
                 type="button"
-                className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}`}
-                onClick={() => onChangeBattleSubMode(sub.id)}
+                className={`lobby-pill${config.themeId === t.id ? ' active' : ''}`}
+                onClick={() => onChangeTheme(t.id)}
               >
-                {sub.icon} {sub.label}
+                <span className="pill-emoji">{t.icon}</span>
+                <span>{t.label}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              className="lobby-pill disabled"
+              disabled
+              title="추후 업데이트 예정"
+            >
+              <span className="pill-emoji">◐</span>
+              <span>자석</span>
+              <span className="soon-tag">예정</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 2. 식성 (난도) 선택 */}
+        <div className="lobby-section">
+          <div className="lobby-row-head">
+            <span className="lobby-row-label">식성 (난이도)</span>
+            <span className="lobby-row-meta">{diff.description}</span>
+          </div>
+          <div className="lobby-pill-row lobby-grid-2">
+            {DIFFICULTY_LIST.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className={`lobby-pill diff-${d.id}${config.difficultyId === d.id ? ' active' : ''}`}
+                onClick={() => onChangeDifficulty(d.id)}
+              >
+                <span className="pill-emoji">{d.icon}</span>
+                <span>{d.label}</span>
               </button>
             ))}
           </div>
-        )}
+        </div>
+
+        {/* 3. 방식 (혼자 연습 / 대결 게임) */}
+        <div className="lobby-section">
+          <div className="lobby-row-label">플레이 방식</div>
+          <div className="lobby-pill-row lobby-grid-2">
+            <button
+              type="button"
+              className={`lobby-pill${config.playMode === 'solo' ? ' active' : ''}`}
+              onClick={() => onChangePlayMode('solo')}
+            >
+              <span className="pill-emoji">🧘</span>
+              <span>혼자 연습</span>
+            </button>
+            <button
+              type="button"
+              className={`lobby-pill${config.playMode === 'battle' ? ' active battle' : ''}`}
+              onClick={() => onChangePlayMode('battle')}
+            >
+              <span className="pill-emoji">🏆</span>
+              <span>대결 게임</span>
+            </button>
+          </div>
+
+          {config.playMode === 'battle' && (
+            <div className="lobby-pill-row lobby-submode-row">
+              {BATTLE_SUB_MODES.map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}`}
+                  onClick={() => onChangeBattleSubMode(sub.id)}
+                >
+                  {sub.icon} {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 4. 선택된 테마 & 난도의 요리 레시피 도감 */}
+        <section className="recipe-book" aria-label="요리 레시피 메뉴판">
+          <div className="recipe-book-header">
+            <span className="recipe-book-title">
+              {theme.icon} {theme.label} 레시피 ({availableRecipes.length}종)
+            </span>
+            <span className="recipe-book-sub">완성 시 +50% 보너스</span>
+          </div>
+
+          <div className="ingredient-legend">
+            {activeColors.map((col) => (
+              <span key={col.id} className="legend-pill" style={{ borderColor: col.fill }}>
+                <span className="recipe-dot" style={{ backgroundColor: col.fill }} />
+                {col.name}
+              </span>
+            ))}
+          </div>
+
+          <div className="recipe-book-list">
+            {availableRecipes.map((recipe) => (
+              <div key={recipe.id} className="recipe-book-row">
+                <div className="recipe-book-dish">
+                  <span className="recipe-book-icon">{recipe.icon}</span>
+                  <span className="recipe-book-name">{recipe.name}</span>
+                  <span className="recipe-book-pts">+{recipe.bonusScore.toLocaleString()}</span>
+                </div>
+                <div className="recipe-book-combo">
+                  {recipe.requirements.map((req, idx) => {
+                    const col = theme.colors[req.colorId] ?? theme.colors[0];
+                    return (
+                      <span key={req.colorId} className="combo-part">
+                        {idx > 0 && <span className="combo-plus">+</span>}
+                        <span className="combo-pill" style={{ borderColor: col.fill }}>
+                          <span className="recipe-dot" style={{ backgroundColor: col.fill }} />
+                          {col.name}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
 
-      {/* 4. 선택된 테마 & 난도의 요리 레시피 도감 */}
-      <section className="recipe-book" aria-label="요리 레시피 메뉴판">
-        <div className="recipe-book-header">
-          <span className="recipe-book-title">
-            {theme.icon} {theme.label} 레시피 ({availableRecipes.length}종)
-          </span>
-          <span className="recipe-book-sub">완성 시 +50% 보너스</span>
-        </div>
-
-        <div className="ingredient-legend">
-          {activeColors.map((col) => (
-            <span key={col.id} className="legend-pill" style={{ borderColor: col.fill }}>
-              <span className="recipe-dot" style={{ backgroundColor: col.fill }} />
-              {col.name}
-            </span>
-          ))}
-        </div>
-
-        <div className="recipe-book-list">
-          {availableRecipes.map((recipe) => (
-            <div key={recipe.id} className="recipe-book-row">
-              <div className="recipe-book-dish">
-                <span className="recipe-book-icon">{recipe.icon}</span>
-                <span className="recipe-book-name">{recipe.name}</span>
-                <span className="recipe-book-pts">+{recipe.bonusScore.toLocaleString()}</span>
-              </div>
-              <div className="recipe-book-combo">
-                {recipe.requirements.map((req, idx) => {
-                  const col = theme.colors[req.colorId] ?? theme.colors[0];
-                  return (
-                    <span key={req.colorId} className="combo-part">
-                      {idx > 0 && <span className="combo-plus">+</span>}
-                      <span className="combo-pill" style={{ borderColor: col.fill }}>
-                        <span className="recipe-dot" style={{ backgroundColor: col.fill }} />
-                        {col.name}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {inviteNotice && <div className="invite-notice">{inviteNotice}</div>}
-
-      {/* 5. 시작 / 카톡 초청장 액션 버튼 */}
-      <div className={`cta-row${config.playMode === 'battle' ? ' dual' : ''}`}>
-        <button type="button" className="btn-primary btn-cta-main" onClick={onStart}>
-          🔥 요리 시작하기
-        </button>
-        {config.playMode === 'battle' && (
-          <button type="button" className="btn-kakao" onClick={onSendInvite}>
-            📩 카톡 초청장
+      {/* 하단 고정 대형 액션 버튼 */}
+      <div className="start-footer">
+        {inviteNotice && <div className="invite-notice">{inviteNotice}</div>}
+        <div className={`cta-row${config.playMode === 'battle' ? ' dual' : ''}`}>
+          <button type="button" className="btn-primary btn-cta-main" onClick={onStart}>
+            🔥 요리 시작하기
           </button>
-        )}
+          {config.playMode === 'battle' && (
+            <button type="button" className="btn-kakao" onClick={onSendInvite}>
+              📩 카톡 초청장
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
