@@ -13,6 +13,9 @@ interface StartOverlayProps {
   config: GameConfig;
   isInvited: boolean;
   inviteNotice: string | null;
+  fullscreenActive: boolean;
+  fullscreenSupported: boolean;
+  onToggleFullscreen: () => void;
   onChangeTheme: (themeId: ThemeId) => void;
   onChangeDifficulty: (difficultyId: DifficultyId) => void;
   onChangePlayMode: (playMode: PlayMode) => void;
@@ -25,6 +28,9 @@ export function StartOverlay({
   config,
   isInvited,
   inviteNotice,
+  fullscreenActive,
+  fullscreenSupported,
+  onToggleFullscreen,
   onChangeTheme,
   onChangeDifficulty,
   onChangePlayMode,
@@ -43,6 +49,16 @@ export function StartOverlay({
         <div className="start-header">
           <div className="start-header-row">
             <span className="title-badge">스냅팝 90 · 셰프 에디션</span>
+            {fullscreenSupported && (
+              <button
+                type="button"
+                className="fs-pill-btn"
+                onClick={onToggleFullscreen}
+                title={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+              >
+                {fullscreenActive ? '🗗 축소' : '⛶ 전체화면'}
+              </button>
+            )}
             {isInvited && config.seed && (
               <span className="invite-seed-badge">⚔️ 시드 #{config.seed}</span>
             )}

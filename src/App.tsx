@@ -6,6 +6,12 @@ import { HudTop } from './components/HudTop';
 import { RecipeBar } from './components/RecipeBar';
 import { StartOverlay } from './components/StartOverlay';
 import { ChefPopEngine } from './game/engine';
+import {
+  enterFullscreen,
+  isFullscreen,
+  isFullscreenSupported,
+  toggleFullscreen,
+} from './game/fullscreen';
 import { parseInviteFromUrl, shareKakaoInvite } from './game/invite';
 import type { BattleSubMode, DifficultyId, GameConfig, HudSnapshot, PlayMode, ThemeId } from './game/types';
 
@@ -14,6 +20,18 @@ export function App() {
   const [config, setConfig] = useState<GameConfig>(initialInvite.config);
   const [inviteNotice, setInviteNotice] = useState<string | null>(null);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [fullscreenActive, setFullscreenActive] = useState(() => isFullscreen());
+  const fullscreenSupported = isFullscreenSupported();
+
+  useEffect(() => {
+    const syncFs = () => setFullscreenActive(isFullscreen());
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
+    };
+  }, []);
 
   const [toastText, setToastText] = useState('🔥 피버 타임! 점수 2배!');
   const [toastVisible, setToastVisible] = useState(false);
@@ -76,8 +94,14 @@ export function App() {
   const handleStart = useCallback(() => {
     setInviteNotice(null);
     setShareNotice(null);
+    // 모바일 브라우저(크롬 등)에서 시작 시 자동으로 상단 주소바·하단 시스템 바 숨김 시도
+    void enterFullscreen();
     engine.startGame(config);
   }, [engine, config]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    void toggleFullscreen();
+  }, []);
 
   const handleRestart = useCallback(() => {
     setShareNotice(null);
@@ -168,6 +192,9 @@ export function App() {
           config={config}
           isInvited={initialInvite.isInvited}
           inviteNotice={inviteNotice}
+          fullscreenActive={fullscreenActive}
+          fullscreenSupported={fullscreenSupported}
+          onToggleFullscreen={handleToggleFullscreen}
           onChangeTheme={handleChangeTheme}
           onChangeDifficulty={handleChangeDifficulty}
           onChangePlayMode={handleChangePlayMode}
@@ -196,6 +223,9 @@ export function App() {
             themeId={hud.themeId}
             recipe={hud.recipe}
             showLobbyBtn={hud.state === 'playing'}
+            fullscreenSupported={fullscreenSupported}
+            fullscreenActive={fullscreenActive}
+            onToggleFullscreen={handleToggleFullscreen}
             onReturnLobby={handleReturnLobby}
           />
 

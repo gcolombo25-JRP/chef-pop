@@ -5,10 +5,21 @@ interface RecipeBarProps {
   themeId: ThemeId;
   recipe: RecipeSnapshot | null;
   showLobbyBtn: boolean;
+  fullscreenSupported: boolean;
+  fullscreenActive: boolean;
+  onToggleFullscreen: () => void;
   onReturnLobby: () => void;
 }
 
-export function RecipeBar({ themeId, recipe, showLobbyBtn, onReturnLobby }: RecipeBarProps) {
+export function RecipeBar({
+  themeId,
+  recipe,
+  showLobbyBtn,
+  fullscreenSupported,
+  fullscreenActive,
+  onToggleFullscreen,
+  onReturnLobby,
+}: RecipeBarProps) {
   const theme = THEMES[themeId];
 
   if (!recipe) {
@@ -49,6 +60,18 @@ export function RecipeBar({ themeId, recipe, showLobbyBtn, onReturnLobby }: Reci
             );
           })}
         </div>
+
+        {showLobbyBtn && fullscreenSupported && (
+          <button
+            type="button"
+            className="lobby-mini-btn"
+            onClick={onToggleFullscreen}
+            title={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+            aria-label={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+          >
+            {fullscreenActive ? '🗗' : '⛶'}
+          </button>
+        )}
 
         {showLobbyBtn && (
           <button
