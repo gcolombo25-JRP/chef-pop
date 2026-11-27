@@ -259,13 +259,14 @@ body,
    ========================================== */
 .recipe-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 5px 8px;
+  padding: 6px 10px;
   background: linear-gradient(90deg, rgba(25, 32, 62, 0.96), rgba(18, 23, 46, 0.96));
   border-bottom: 1px solid rgba(255, 212, 59, 0.24);
-  min-height: 44px;
+  min-height: 42px;
   flex-shrink: 0;
   z-index: 5;
   transition: background 0.25s, box-shadow 0.25s;
@@ -331,13 +332,15 @@ body,
   display: flex;
   align-items: center;
   gap: 5px;
+  margin-left: auto;
+  max-width: 100%;
 }
 
 .recipe-chips {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
