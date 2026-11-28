@@ -7,9 +7,19 @@ interface GameCanvasProps {
   engine: ChefPopEngine;
   toastText: string;
   toastVisible: boolean;
+  isPaused: boolean;
+  onResume: () => void;
+  onExitToLobby: () => void;
 }
 
-export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps) {
+export function GameCanvas({
+  engine,
+  toastText,
+  toastVisible,
+  isPaused,
+  onResume,
+  onExitToLobby,
+}: GameCanvasProps) {
   const wrapRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -126,6 +136,26 @@ export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps)
     <main ref={wrapRef} className="canvas-wrap">
       <div className={`banner-toast${toastVisible ? ' show' : ''}`}>{toastText}</div>
       <canvas ref={canvasRef} className="game-canvas" />
+      {isPaused && (
+        <div className="pause-board-cover" role="dialog" aria-label="게임 일시정지">
+          <div className="pause-card">
+            <div className="pause-badge">⏸️ 잠깐 멈춤</div>
+            <p className="pause-desc">
+              타이머가 정지되었습니다.
+              <br />
+              공정한 진행을 위해 게임판이 가려집니다.
+            </p>
+            <div className="pause-actions">
+              <button type="button" className="btn-primary btn-pause-resume" onClick={onResume}>
+                ▶️ 계속 하기
+              </button>
+              <button type="button" className="btn-exit btn-pause-exit" onClick={onExitToLobby}>
+                🏠 게임 종료 (대기 화면)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

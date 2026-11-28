@@ -242,7 +242,7 @@ export function EndOverlay({
                     : '🔥 다시 도전하기'}
             </button>
             <button type="button" className="btn-exit" onClick={onExit}>
-              🚪 종 료
+              🏠 대기 화면
             </button>
           </div>
 

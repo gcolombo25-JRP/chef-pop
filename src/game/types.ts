@@ -259,6 +259,7 @@ export interface EndSummary {
 
 export interface HudSnapshot {
   state: GameState;
+  isPaused: boolean;
   themeId: ThemeId;
   difficultyId: DifficultyId;
   playMode: PlayMode;

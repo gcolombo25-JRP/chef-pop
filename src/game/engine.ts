@@ -113,6 +113,7 @@ export class ChefPopEngine {
 
   private rng: () => number = createSeededRNG(Date.now());
   private state: GameState = 'idle';
+  private paused = false;
   private grid: Grid = [];
   private ceilingY = 0;
   private shotCount = 0;
@@ -206,7 +207,7 @@ export class ChefPopEngine {
   }
 
   public setViewportHeight(height: number): void {
-    const clamped = Math.max(520, Math.min(760, Math.round(height)));
+    const clamped = Math.max(520, Math.min(860, Math.round(height)));
     this.canvasHeight = clamped;
   }
 
@@ -238,6 +239,7 @@ export class ChefPopEngine {
 
   public returnToLobby(): void {
     this.state = 'idle';
+    this.paused = false;
     this.feverTimer = 0;
     this.isAiming = false;
     this.projectile = null;
@@ -246,6 +248,23 @@ export class ChefPopEngine {
     this.urgentPulse = 0;
     this.sfx.stopBgm();
     this.sfx.cancelSpeech();
+    this.emitHudIfChanged(true);
+  }
+
+  public pauseGame(): void {
+    if (this.state !== 'playing' || this.paused) return;
+    this.paused = true;
+    this.isAiming = false;
+    this.sfx.stopBgm();
+    this.sfx.cancelSpeech();
+    this.emitHudIfChanged(true);
+  }
+
+  public resumeGame(): void {
+    if (this.state !== 'playing' || !this.paused) return;
+    this.paused = false;
+    this.sfx.init();
+    this.sfx.startBgm();
     this.emitHudIfChanged(true);
   }
 
@@ -275,6 +294,7 @@ export class ChefPopEngine {
     const timeLeftSec = Math.max(0, Math.ceil(this.timeLeft));
     return {
       state: this.state,
+      isPaused: this.paused,
       themeId: this.themeId,
       difficultyId: this.difficultyId,
       playMode: this.playMode,
@@ -302,6 +322,7 @@ export class ChefPopEngine {
       : '-';
     const key = [
       snap.state,
+      snap.isPaused ? 1 : 0,
       snap.themeId,
       snap.difficultyId,
       snap.playMode,
@@ -470,6 +491,7 @@ export class ChefPopEngine {
     const activeCount = this.getDifficulty().activeIngredients;
     this.currentBall = { color: pickActiveColor(this.grid, this.rng, activeCount), itemType: null };
     this.nextBall = { color: pickActiveColor(this.grid, this.rng, activeCount), itemType: null };
+    this.paused = false;
     this.state = 'playing';
 
     this.sfx.startBgm();
@@ -478,6 +500,7 @@ export class ChefPopEngine {
 
   private endGame(reason: string): void {
     this.state = 'ended';
+    this.paused = false;
     this.feverTimer = 0;
     this.isAiming = false;
     this.hintActive = false;
@@ -515,7 +538,7 @@ export class ChefPopEngine {
   }
 
   public useItemSlot(idx: 0 | 1): void {
-    if (this.state !== 'playing' || this.projectile) return;
+    if (this.state !== 'playing' || this.paused || this.projectile) return;
     const item = this.items[idx];
     if (!item || !this.currentBall || this.currentBall.itemType) return;
     this.items[idx] = null;
@@ -526,7 +549,7 @@ export class ChefPopEngine {
   }
 
   public handlePointerDown(pos: Point): void {
-    if (this.state !== 'playing' || this.projectile) return;
+    if (this.state !== 'playing' || this.paused || this.projectile) return;
     this.sfx.init();
 
     // 오직 왼쪽 스왑(교체) 버튼 영역을 직접 탭했을 때만 교체 (발사대 터치 시 오스왑 원천 차단!)
@@ -1110,7 +1133,7 @@ export class ChefPopEngine {
       }
     }
 
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.paused) return;
 
     this.playedElapsedSec += dt;
     this.timeLeft -= dt;

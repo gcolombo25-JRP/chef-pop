@@ -142,33 +142,49 @@ export function drawIngredient(
     }
 
     case 'cabbage': {
+      // 겉잎: 싱싱한 초록~연두 배추잎
       const leafGrad = ctx.createRadialGradient(0, -s * 0.2, s * 0.1, 0, 0, s * 0.85);
-      leafGrad.addColorStop(0, '#fff3bf');
-      leafGrad.addColorStop(0.55, '#ffd43b');
-      leafGrad.addColorStop(1, '#e67700');
+      leafGrad.addColorStop(0, '#94f26b');
+      leafGrad.addColorStop(0.55, '#37b24d');
+      leafGrad.addColorStop(1, '#1e6f31');
       ctx.fillStyle = leafGrad;
       ctx.beginPath();
       ctx.moveTo(0, s * 0.74);
-      ctx.bezierCurveTo(-s * 0.72, s * 0.56, -s * 0.82, -s * 0.25, -s * 0.42, -s * 0.62);
-      ctx.quadraticCurveTo(-s * 0.18, -s * 0.8, 0, -s * 0.64);
-      ctx.quadraticCurveTo(s * 0.18, -s * 0.8, s * 0.42, -s * 0.62);
-      ctx.bezierCurveTo(s * 0.82, -s * 0.25, s * 0.72, s * 0.56, 0, s * 0.74);
+      ctx.bezierCurveTo(-s * 0.74, s * 0.56, -s * 0.84, -s * 0.25, -s * 0.42, -s * 0.64);
+      ctx.quadraticCurveTo(-s * 0.18, -s * 0.82, 0, -s * 0.64);
+      ctx.quadraticCurveTo(s * 0.18, -s * 0.82, s * 0.42, -s * 0.64);
+      ctx.bezierCurveTo(s * 0.84, -s * 0.25, s * 0.74, s * 0.56, 0, s * 0.74);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#ffec99';
+      // 속잎: 연한 노란빛 연두 배추 속
+      ctx.fillStyle = '#d8f5a2';
       ctx.beginPath();
-      ctx.ellipse(0, -s * 0.02, s * 0.42, s * 0.55, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -s * 0.04, s * 0.42, s * 0.54, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#fff9db';
+      // 뽀얀 흰색 배추 줄기 밑동
+      ctx.fillStyle = '#f8f9fa';
       ctx.beginPath();
       ctx.moveTo(-s * 0.24, s * 0.66);
       ctx.quadraticCurveTo(0, s * 0.8, s * 0.24, s * 0.66);
-      ctx.lineTo(s * 0.14, -s * 0.12);
-      ctx.quadraticCurveTo(0, -s * 0.24, -s * 0.14, -s * 0.12);
+      ctx.lineTo(s * 0.14, -s * 0.1);
+      ctx.quadraticCurveTo(0, -s * 0.22, -s * 0.14, -s * 0.1);
       ctx.closePath();
       ctx.fill();
+
+      // 잎맥 디테일
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = Math.max(1.2, s * 0.07);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.56);
+      ctx.lineTo(0, -s * 0.26);
+      ctx.moveTo(0, s * 0.24);
+      ctx.lineTo(-s * 0.28, -s * 0.02);
+      ctx.moveTo(0, s * 0.24);
+      ctx.lineTo(s * 0.28, -s * 0.02);
+      ctx.stroke();
       break;
     }
 

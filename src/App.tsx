@@ -474,10 +474,13 @@ export function App() {
     void launchGameWithFairCheck(nextCfg);
   }, [config, launchGameWithFairCheck]);
 
-  const handleReturnLobby = useCallback(() => {
-    setCardModal(null);
-    engine.returnToLobby();
-  }, [engine]);
+  const handleTogglePause = useCallback(() => {
+    if (hud.isPaused) {
+      engine.resumeGame();
+    } else {
+      engine.pauseGame();
+    }
+  }, [engine, hud.isPaused]);
 
   const handleExitGame = useCallback(() => {
     setCardModal(null);
@@ -631,10 +634,11 @@ export function App() {
             themeId={hud.themeId}
             recipe={hud.recipe}
             showLobbyBtn={hud.state === 'playing'}
+            isPaused={hud.isPaused}
             fullscreenSupported={fullscreenSupported}
             fullscreenActive={fullscreenActive}
             onToggleFullscreen={handleToggleFullscreen}
-            onReturnLobby={handleReturnLobby}
+            onTogglePause={handleTogglePause}
           />
 
           <BattleLiveBar
@@ -646,7 +650,14 @@ export function App() {
             roomScoreboard={roomScoreboard}
           />
 
-          <GameCanvas engine={engine} toastText={toastText} toastVisible={toastVisible} />
+          <GameCanvas
+            engine={engine}
+            toastText={toastText}
+            toastVisible={toastVisible}
+            isPaused={hud.isPaused}
+            onResume={() => engine.resumeGame()}
+            onExitToLobby={handleExitGame}
+          />
 
           <HudBottom gaugePct={hud.gaugePct} items={hud.items} onUseItem={handleUseItem} />
 

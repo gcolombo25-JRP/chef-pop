@@ -5,20 +5,22 @@ interface RecipeBarProps {
   themeId: ThemeId;
   recipe: RecipeSnapshot | null;
   showLobbyBtn: boolean;
+  isPaused: boolean;
   fullscreenSupported: boolean;
   fullscreenActive: boolean;
   onToggleFullscreen: () => void;
-  onReturnLobby: () => void;
+  onTogglePause: () => void;
 }
 
 export function RecipeBar({
   themeId,
   recipe,
   showLobbyBtn,
+  isPaused,
   fullscreenSupported,
   fullscreenActive,
   onToggleFullscreen,
-  onReturnLobby,
+  onTogglePause,
 }: RecipeBarProps) {
   const theme = THEMES[themeId];
 
@@ -58,12 +60,12 @@ export function RecipeBar({
           {showLobbyBtn && (
             <button
               type="button"
-              className="lobby-mini-btn"
-              onClick={onReturnLobby}
-              title="로비 / 테마 변경"
-              aria-label="로비로 돌아가기"
+              className="lobby-mini-btn pause-mini-btn"
+              onClick={onTogglePause}
+              title={isPaused ? '계속 하기' : '잠깐 멈춤'}
+              aria-label={isPaused ? '계속 하기' : '잠깐 멈춤'}
             >
-              🏠
+              {isPaused ? '▶️' : '⏸️'}
             </button>
           )}
         </div>
