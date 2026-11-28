@@ -1,7 +1,14 @@
+import { formatScoringLabel } from '../game/invite';
 import type { KakaoCardKind } from '../game/shareCard';
 import { BATTLE_SUB_MODES, DIFFICULTIES, THEMES } from '../game/themes';
 import type { EndSummary } from '../game/types';
-import type { LeaderboardEntry, SubmitRecordResult } from '../lib/supabase';
+import {
+  describeRejectReason,
+  type BattleRoomScoreboard,
+  type LeaderboardEntry,
+  type SubmitRecordResult,
+} from '../lib/supabase';
+import { BattleScoreboard } from './BattleScoreboard';
 
 export type RecordSyncStatus = 'idle' | 'saving' | 'synced' | 'local' | 'error';
 
@@ -10,6 +17,7 @@ interface EndOverlayProps {
   playerId: string;
   syncStatus: RecordSyncStatus;
   syncResult: SubmitRecordResult | null;
+  roomScoreboard: BattleRoomScoreboard | null;
   seedRankings: readonly LeaderboardEntry[];
   onRestart: () => void;
   onExit: () => void;
@@ -21,6 +29,7 @@ export function EndOverlay({
   playerId,
   syncStatus,
   syncResult,
+  roomScoreboard,
   seedRankings,
   onRestart,
   onExit,
@@ -30,21 +39,37 @@ export function EndOverlay({
   const diff = DIFFICULTIES[summary.difficultyId];
   const sub = BATTLE_SUB_MODES.find((s) => s.id === summary.battleSubMode);
 
+  const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
+  const isRoomClosed = Boolean(roomScoreboard?.room.isExpired);
+  const isAttemptsExhausted = Boolean(
+    roomScoreboard &&
+      roomScoreboard.room.maxAttempts > 0 &&
+      (myRoomEntry?.attemptsUsed ?? 0) >= roomScoreboard.room.maxAttempts,
+  );
+  const canRetry = !isRoomClosed && !isAttemptsExhausted;
+
   const renderSyncBadge = () => {
     if (syncStatus === 'saving') {
-      return <div className="sync-badge saving">☁️ 기록 저장 중...</div>;
+      return <div className="sync-badge saving">☁️ 기록 저장 및 순위 집계 중...</div>;
     }
     if (syncStatus === 'synced' && syncResult) {
-      const rankParts: string[] = ['☁️ 기록 저장 완료'];
-      if (syncResult.boardRank) {
-        rankParts.push(`전체 ${syncResult.boardRank}위`);
+      if (syncResult.roomRejectReason) {
+        return (
+          <div className="sync-badge error">
+            {describeRejectReason(syncResult.roomRejectReason)} (개인 기록은 저장됨)
+          </div>
+        );
       }
-      if (
-        (summary.playMode === 'battle' || (syncResult.seedTotalPlayers ?? 0) > 1) &&
-        syncResult.seedRank &&
-        syncResult.seedTotalPlayers
-      ) {
-        rankParts.push(`시드 #${summary.seed} (${syncResult.seedRank}/${syncResult.seedTotalPlayers}위)`);
+      const rankParts: string[] = ['☁️ 기록 저장 완료'];
+      if (syncResult.roomAccepted && syncResult.roomRank && syncResult.roomTotalPlayers) {
+        const scoringLabel = roomScoreboard
+          ? formatScoringLabel(roomScoreboard.room.scoringMode)
+          : '인정';
+        rankParts.push(
+          `대결방 ${syncResult.roomRank}/${syncResult.roomTotalPlayers}위 (${scoringLabel} ${(syncResult.roomCountedScore ?? summary.finalScore).toLocaleString()}점)`,
+        );
+      } else if (syncResult.boardRank) {
+        rankParts.push(`전체 ${syncResult.boardRank}위`);
       }
       return <div className="sync-badge synced">{rankParts.join(' · ')}</div>;
     }
@@ -96,40 +121,56 @@ export function EndOverlay({
           <strong>{summary.stats.dropped}개</strong>
         </div>
 
-        {seedRankings.length > 0 && (
-          <div className="end-rank-card">
-            <div className="end-rank-title">⚔️ 시드 #{summary.seed} 실시간 대결 순위</div>
-            <div className="rank-list">
-              {seedRankings.slice(0, 5).map((entry) => (
-                <div
-                  key={entry.playerId}
-                  className={`rank-row${entry.playerId === playerId ? ' is-me' : ''}`}
-                >
-                  <span className={`rank-no rank-${entry.rankNo}`}>
-                    {entry.rankNo === 1
-                      ? '🥇'
-                      : entry.rankNo === 2
-                        ? '🥈'
-                        : entry.rankNo === 3
-                          ? '🥉'
-                          : `${entry.rankNo}위`}
-                  </span>
-                  <span className="rank-name">
-                    {entry.nickname}
-                    {entry.playerId === playerId ? ' (나)' : ''}
-                  </span>
-                  <span className="rank-score">{entry.score.toLocaleString()}</span>
-                </div>
-              ))}
-            </div>
+        {/* 공정 대결방 스코어보드 (개인전 / 팀전 / 협동전) */}
+        {roomScoreboard ? (
+          <div className="end-board-wrap">
+            <BattleScoreboard scoreboard={roomScoreboard} playerId={playerId} compact />
           </div>
+        ) : (
+          seedRankings.length > 0 && (
+            <div className="end-rank-card">
+              <div className="end-rank-title">⚔️ 시드 #{summary.seed} 실시간 대결 순위</div>
+              <div className="rank-list">
+                {seedRankings.slice(0, 5).map((entry) => (
+                  <div
+                    key={entry.playerId}
+                    className={`rank-row${entry.playerId === playerId ? ' is-me' : ''}`}
+                  >
+                    <span className={`rank-no rank-${entry.rankNo}`}>
+                      {entry.rankNo === 1
+                        ? '🥇'
+                        : entry.rankNo === 2
+                          ? '🥈'
+                          : entry.rankNo === 3
+                            ? '🥉'
+                            : `${entry.rankNo}위`}
+                    </span>
+                    <span className="rank-name">
+                      {entry.nickname}
+                      {entry.playerId === playerId ? ' (나)' : ''}
+                    </span>
+                    <span className="rank-score">{entry.score.toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
         )}
 
         <div className="end-actions">
           {/* [다시 도전하기] 옆에 [종 료] 버튼 배치 */}
           <div className="cta-row dual">
-            <button type="button" className="btn-primary btn-cta-main" onClick={onRestart}>
-              🔥 다시 도전하기
+            <button
+              type="button"
+              className="btn-primary btn-cta-main"
+              disabled={!canRetry}
+              onClick={onRestart}
+            >
+              {isRoomClosed
+                ? '🔒 대결 마감됨'
+                : isAttemptsExhausted
+                  ? '🚫 도전 완료'
+                  : '🔥 다시 도전하기'}
             </button>
             <button type="button" className="btn-exit" onClick={onExit}>
               🚪 종 료

@@ -10,6 +10,20 @@ export type PlayMode = 'solo' | 'battle';
 
 export type BattleSubMode = '1v1' | '2v2' | '3v3' | 'coop';
 
+export type BattleMaxAttempts = 1 | 3 | 0; // 0 = 무제한
+
+export type BattleScoringMode = 'best' | 'avg' | 'last';
+
+export type BattleDurationMinutes = 10 | 60 | 1440 | 4320;
+
+export type BattleTeam = 'red' | 'blue';
+
+export interface BattleRules {
+  maxAttempts: BattleMaxAttempts;
+  scoringMode: BattleScoringMode;
+  durationMinutes: BattleDurationMinutes;
+}
+
 export type IngredientKind =
   // 밥반찬 (8)
   | 'chili'
@@ -92,6 +106,9 @@ export interface GameConfig {
   difficultyId: DifficultyId;
   playMode: PlayMode;
   battleSubMode: BattleSubMode;
+  battleRules: BattleRules;
+  team?: BattleTeam;
+  roomCode?: string;
   seed?: number;
   challengeTarget?: number;
 }

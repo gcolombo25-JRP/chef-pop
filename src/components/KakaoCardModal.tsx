@@ -138,8 +138,14 @@ export function KakaoCardModal({
                   </span>
                 </div>
                 <div className="kakao-stat-box">
-                  <span className="kakao-stat-label">공정 시드</span>
-                  <span className="kakao-stat-val">#{data.seed}</span>
+                  <span className="kakao-stat-label">방 / 시드</span>
+                  <span className="kakao-stat-val">
+                    {data.roomCode ? `#${data.roomCode}` : `#${data.seed}`}
+                  </span>
+                </div>
+                <div className="kakao-stat-box kakao-stat-wide">
+                  <span className="kakao-stat-label">⚖️ 공정 대결 룰</span>
+                  <span className="kakao-stat-val">{meta.rulesLine}</span>
                 </div>
               </div>
             ) : (

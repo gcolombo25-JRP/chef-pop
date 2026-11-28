@@ -14,10 +14,14 @@ import {
   isFullscreenSupported,
   toggleFullscreen,
 } from './game/fullscreen';
-import { parseInviteFromUrl } from './game/invite';
+import { generateRoomCode, parseInviteFromUrl } from './game/invite';
 import type { KakaoCardData, KakaoCardKind } from './game/shareCard';
 import type {
+  BattleDurationMinutes,
+  BattleMaxAttempts,
+  BattleScoringMode,
   BattleSubMode,
+  BattleTeam,
   DifficultyId,
   EndSummary,
   GameConfig,
@@ -26,18 +30,24 @@ import type {
   ThemeId,
 } from './game/types';
 import {
+  createBattleRoom,
+  describeRejectReason,
+  fetchBattleRoomScoreboard,
   fetchSeedRanking,
   getOrCreatePlayerProfile,
   isSupabaseConfigured,
   saveNicknameLocally,
+  startBattleAttempt,
   submitGameRecord,
   syncPlayerNickname,
+  type BattleRoomScoreboard,
   type LeaderboardEntry,
   type SubmitRecordResult,
 } from './lib/supabase';
 
 export function App() {
   const [initialInvite] = useState(() => parseInviteFromUrl());
+  const [isInvited, setIsInvited] = useState(initialInvite.isInvited);
   const [config, setConfig] = useState<GameConfig>(initialInvite.config);
   const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
   const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
@@ -45,6 +55,14 @@ export function App() {
   const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
   const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
+
+  const [roomScoreboard, setRoomScoreboard] = useState<BattleRoomScoreboard | null>(null);
+  const [battleError, setBattleError] = useState<string | null>(null);
+  const activeAttemptRef = useRef<{
+    roomCode?: string;
+    attemptId?: number | null;
+    team?: BattleTeam;
+  }>({});
 
   const [syncStatus, setSyncStatus] = useState<RecordSyncStatus>('idle');
   const [syncResult, setSyncResult] = useState<SubmitRecordResult | null>(null);
@@ -76,7 +94,7 @@ export function App() {
     }
     toastTimerRef.current = window.setTimeout(() => {
       setToastVisible(false);
-    }, 2000);
+    }, 2400);
   }, []);
 
   const [engine] = useState(
@@ -106,7 +124,41 @@ export function App() {
     };
   }, [engine]);
 
-  // 게임 종료 시 자동으로 Supabase chef_pop 스키마에 기록 저장 + 시드 순위 조회
+  // 대결방 코드가 있으면 서버에서 방 룰과 스코어보드를 동기화 (URL 조작 방지)
+  useEffect(() => {
+    const code = config.roomCode;
+    if (!code || !isSupabaseConfigured) {
+      if (!code) setRoomScoreboard(null);
+      return;
+    }
+
+    let cancelled = false;
+    void fetchBattleRoomScoreboard(code).then((board) => {
+      if (cancelled || !board) return;
+      setRoomScoreboard(board);
+      const r = board.room;
+      setConfig((prev) => ({
+        ...prev,
+        themeId: r.themeId,
+        difficultyId: r.difficultyId,
+        playMode: 'battle',
+        battleSubMode: r.battleSubMode,
+        battleRules: {
+          maxAttempts: r.maxAttempts,
+          scoringMode: r.scoringMode,
+          durationMinutes: r.durationMinutes,
+        },
+        seed: r.seed,
+        roomCode: r.roomCode,
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [config.roomCode, dataRefreshKey]);
+
+  // 게임 종료 시 자동으로 Supabase chef_pop 스키마에 기록 저장 + 대결방 스코어보드 갱신
   useEffect(() => {
     const summary = hud.endSummary;
     if (hud.state !== 'ended' || !summary) {
@@ -121,14 +173,21 @@ export function App() {
     setSyncResult(null);
     setSeedRankings([]);
 
-    void submitGameRecord(playerProfile, summary).then(async (res) => {
+    const ctx = activeAttemptRef.current;
+
+    void submitGameRecord(playerProfile, summary, ctx).then(async (res) => {
       if (cancelled) return;
       setSyncResult(res);
       setDataRefreshKey((k) => k + 1);
 
       if (res.synced) {
         setSyncStatus('synced');
-        if (summary.playMode === 'battle' || (res.seedTotalPlayers ?? 0) > 1) {
+        if (ctx.roomCode) {
+          const board = await fetchBattleRoomScoreboard(ctx.roomCode);
+          if (!cancelled && board) {
+            setRoomScoreboard(board);
+          }
+        } else if (summary.playMode === 'battle' || (res.seedTotalPlayers ?? 0) > 1) {
           const rows = await fetchSeedRanking(summary.seed, 10);
           if (!cancelled) {
             setSeedRankings(rows);
@@ -162,45 +221,164 @@ export function App() {
   );
 
   const handleChangeTheme = useCallback((themeId: ThemeId) => {
-    setConfig((prev) => ({ ...prev, themeId }));
+    setBattleError(null);
+    setConfig((prev) => ({ ...prev, themeId, roomCode: undefined, seed: undefined }));
   }, []);
 
   const handleChangeDifficulty = useCallback((difficultyId: DifficultyId) => {
-    setConfig((prev) => ({ ...prev, difficultyId }));
+    setBattleError(null);
+    setConfig((prev) => ({ ...prev, difficultyId, roomCode: undefined, seed: undefined }));
   }, []);
 
   const handleChangePlayMode = useCallback((playMode: PlayMode) => {
-    setConfig((prev) => ({ ...prev, playMode }));
+    setBattleError(null);
+    setConfig((prev) => ({
+      ...prev,
+      playMode,
+      roomCode: playMode === 'solo' ? undefined : prev.roomCode,
+      seed: playMode === 'solo' ? undefined : prev.seed,
+    }));
   }, []);
 
   const handleChangeBattleSubMode = useCallback((battleSubMode: BattleSubMode) => {
-    setConfig((prev) => ({ ...prev, battleSubMode }));
+    setBattleError(null);
+    setConfig((prev) => ({ ...prev, battleSubMode, roomCode: undefined, seed: undefined }));
   }, []);
 
-  const handleStart = useCallback(() => {
-    const clean = saveNicknameLocally(nicknameInput);
-    if (clean !== playerProfile.nickname) {
-      const updated = { ...playerProfile, nickname: clean };
-      setPlayerProfile(updated);
-      setNicknameInput(clean);
-      void syncPlayerNickname(updated);
+  const handleChangeMaxAttempts = useCallback((maxAttempts: BattleMaxAttempts) => {
+    setConfig((prev) => ({
+      ...prev,
+      roomCode: undefined,
+      battleRules: { ...prev.battleRules, maxAttempts },
+    }));
+  }, []);
+
+  const handleChangeScoringMode = useCallback((scoringMode: BattleScoringMode) => {
+    setConfig((prev) => ({
+      ...prev,
+      roomCode: undefined,
+      battleRules: { ...prev.battleRules, scoringMode },
+    }));
+  }, []);
+
+  const handleChangeDurationMinutes = useCallback((durationMinutes: BattleDurationMinutes) => {
+    setConfig((prev) => ({
+      ...prev,
+      roomCode: undefined,
+      battleRules: { ...prev.battleRules, durationMinutes },
+    }));
+  }, []);
+
+  const handleChangeTeam = useCallback((team: BattleTeam) => {
+    setBattleError(null);
+    setConfig((prev) => ({ ...prev, team }));
+  }, []);
+
+  const handleLeaveInvitedRoom = useCallback(() => {
+    setIsInvited(false);
+    setBattleError(null);
+    setRoomScoreboard(null);
+    activeAttemptRef.current = {};
+    setConfig((prev) => ({
+      ...prev,
+      roomCode: undefined,
+      seed: undefined,
+      challengeTarget: undefined,
+    }));
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
     }
-    setCardModal(null);
-    void enterFullscreen();
-    engine.startGame(config);
-  }, [engine, config, nicknameInput, playerProfile]);
+  }, []);
+
+  const ensureBattleRoom = useCallback(
+    async (baseConfig: GameConfig, profile: typeof playerProfile): Promise<GameConfig> => {
+      if (baseConfig.playMode !== 'battle') return baseConfig;
+      const roomCode = baseConfig.roomCode ?? generateRoomCode();
+      const seed = baseConfig.seed ?? Math.floor(100000 + Math.random() * 899999);
+      const nextCfg: GameConfig = { ...baseConfig, roomCode, seed };
+      setConfig(nextCfg);
+      if (isSupabaseConfigured) {
+        await createBattleRoom(profile, nextCfg, roomCode, seed);
+      }
+      return nextCfg;
+    },
+    [],
+  );
+
+  const launchGameWithFairCheck = useCallback(
+    async (targetConfig: GameConfig) => {
+      const clean = saveNicknameLocally(nicknameInput);
+      const activeProfile =
+        clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
+      if (activeProfile !== playerProfile) {
+        setPlayerProfile(activeProfile);
+        setNicknameInput(clean);
+        void syncPlayerNickname(activeProfile);
+      }
+
+      setBattleError(null);
+      setCardModal(null);
+
+      if (targetConfig.playMode === 'battle') {
+        const prepared = await ensureBattleRoom(targetConfig, activeProfile);
+        const roomCode = prepared.roomCode!;
+        const isTeam = prepared.battleSubMode === '2v2' || prepared.battleSubMode === '3v3';
+        const attempt = await startBattleAttempt(
+          roomCode,
+          activeProfile,
+          prepared.battleRules,
+          isTeam ? (prepared.team ?? 'red') : undefined,
+        );
+
+        if (!attempt.ok) {
+          const msg = describeRejectReason(attempt.rejectReason);
+          setBattleError(msg);
+          showToast(msg);
+          if (isSupabaseConfigured) {
+            const refreshed = await fetchBattleRoomScoreboard(roomCode);
+            if (refreshed) setRoomScoreboard(refreshed);
+          }
+          return;
+        }
+
+        activeAttemptRef.current = {
+          roomCode,
+          attemptId: attempt.attemptId,
+          team: attempt.assignedTeam ?? prepared.team,
+        };
+        if (attempt.maxAttempts > 0) {
+          showToast(`⚔️ ${attempt.attemptNo}/${attempt.maxAttempts}번째 공식 도전 시작!`);
+        }
+        void enterFullscreen();
+        engine.startGame(prepared);
+        return;
+      }
+
+      activeAttemptRef.current = {};
+      void enterFullscreen();
+      engine.startGame(targetConfig);
+    },
+    [engine, ensureBattleRoom, nicknameInput, playerProfile, showToast],
+  );
+
+  const handleStart = useCallback(() => {
+    void launchGameWithFairCheck(config);
+  }, [config, launchGameWithFairCheck]);
 
   const handleToggleFullscreen = useCallback(() => {
     void toggleFullscreen();
   }, []);
 
   const handleRestart = useCallback(() => {
-    setCardModal(null);
-    engine.startGame({
-      ...config,
-      seed: initialInvite.isInvited ? config.seed : undefined,
-    });
-  }, [engine, config, initialInvite.isInvited]);
+    const nextCfg: GameConfig =
+      config.playMode === 'battle'
+        ? config
+        : {
+            ...config,
+            seed: undefined,
+          };
+    void launchGameWithFairCheck(nextCfg);
+  }, [config, launchGameWithFairCheck]);
 
   const handleReturnLobby = useCallback(() => {
     setCardModal(null);
@@ -214,37 +392,59 @@ export function App() {
   }, [engine]);
 
   const handleOpenInviteCard = useCallback(() => {
-    const battleSeed = config.seed ?? Math.floor(100000 + Math.random() * 899999);
-    const nextConfig: GameConfig = { ...config, playMode: 'battle', seed: battleSeed };
-    setConfig(nextConfig);
-    setCardAllowSwitch(false);
-    setCardModal({
-      kind: 'invite',
-      themeId: nextConfig.themeId,
-      difficultyId: nextConfig.difficultyId,
-      playMode: 'battle',
-      battleSubMode: nextConfig.battleSubMode,
-      seed: battleSeed,
+    const clean = saveNicknameLocally(nicknameInput);
+    const activeProfile =
+      clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
+    const baseBattle: GameConfig = { ...config, playMode: 'battle' };
+    void ensureBattleRoom(baseBattle, activeProfile).then((prepared) => {
+      setCardAllowSwitch(false);
+      setCardModal({
+        kind: 'invite',
+        themeId: prepared.themeId,
+        difficultyId: prepared.difficultyId,
+        playMode: 'battle',
+        battleSubMode: prepared.battleSubMode,
+        battleRules: prepared.battleRules,
+        roomCode: prepared.roomCode,
+        seed: prepared.seed!,
+      });
     });
-  }, [config]);
+  }, [config, ensureBattleRoom, nicknameInput, playerProfile]);
 
   const handleOpenEndCard = useCallback(
     (kind: KakaoCardKind) => {
       if (!hud.endSummary) return;
-      setCardAllowSwitch(true);
-      setCardModal({
-        kind,
-        themeId: hud.endSummary.themeId,
-        difficultyId: hud.endSummary.difficultyId,
-        playMode: hud.endSummary.playMode,
-        battleSubMode: hud.endSummary.battleSubMode,
-        seed: hud.endSummary.seed,
-        score: hud.endSummary.finalScore,
-        bestScore: hud.endSummary.bestScore,
-        stats: hud.endSummary.stats,
-      });
+      const summary = hud.endSummary;
+      const openModal = (roomCode?: string) => {
+        setCardAllowSwitch(true);
+        setCardModal({
+          kind,
+          themeId: summary.themeId,
+          difficultyId: summary.difficultyId,
+          playMode: kind === 'challenge' ? 'battle' : summary.playMode,
+          battleSubMode: summary.battleSubMode,
+          battleRules: config.battleRules,
+          roomCode,
+          seed: summary.seed,
+          score: summary.finalScore,
+          bestScore: summary.bestScore,
+          stats: summary.stats,
+        });
+      };
+
+      if (kind !== 'brag' && !config.roomCode) {
+        const clean = saveNicknameLocally(nicknameInput);
+        const activeProfile =
+          clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
+        void ensureBattleRoom(
+          { ...config, playMode: 'battle', seed: summary.seed },
+          activeProfile,
+        ).then((prepared) => openModal(prepared.roomCode));
+      } else {
+        openModal(config.roomCode);
+      }
     },
-    [hud.endSummary],
+    [config, ensureBattleRoom, hud.endSummary, nicknameInput, playerProfile],
   );
 
   const handleSwitchCardKind = useCallback((nextKind: KakaoCardKind) => {
@@ -289,7 +489,9 @@ export function App() {
       {hud.state === 'idle' ? (
         <StartOverlay
           config={config}
-          isInvited={initialInvite.isInvited}
+          isInvited={isInvited}
+          roomScoreboard={roomScoreboard}
+          battleError={battleError}
           playerId={playerProfile.id}
           nickname={nicknameInput}
           dataRefreshKey={dataRefreshKey}
@@ -302,6 +504,11 @@ export function App() {
           onChangeDifficulty={handleChangeDifficulty}
           onChangePlayMode={handleChangePlayMode}
           onChangeBattleSubMode={handleChangeBattleSubMode}
+          onChangeMaxAttempts={handleChangeMaxAttempts}
+          onChangeScoringMode={handleChangeScoringMode}
+          onChangeDurationMinutes={handleChangeDurationMinutes}
+          onChangeTeam={handleChangeTeam}
+          onLeaveInvitedRoom={handleLeaveInvitedRoom}
           onStart={handleStart}
           onOpenInviteCard={handleOpenInviteCard}
         />
@@ -342,6 +549,7 @@ export function App() {
               playerId={playerProfile.id}
               syncStatus={syncStatus}
               syncResult={syncResult}
+              roomScoreboard={roomScoreboard}
               seedRankings={seedRankings}
               onRestart={handleRestart}
               onExit={handleExitGame}

@@ -718,6 +718,10 @@ body,
   grid-template-columns: repeat(4, 1fr);
 }
 
+.lobby-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .lobby-grid-2 {
   grid-template-columns: repeat(2, 1fr);
 }
@@ -1591,6 +1595,288 @@ body,
   font-weight: 900;
   color: #ffd43b;
   margin-bottom: 7px;
+}
+
+/* ==========================================
+   공정 대결 룰 선택 / 팀 선택 / 대결방 스코어보드
+   ========================================== */
+.invited-room-banner {
+  width: 100%;
+  background: rgba(254, 229, 0, 0.12);
+  border: 1px solid rgba(254, 229, 0, 0.42);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.invited-room-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe066;
+}
+
+.invited-room-sub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.mini-leave-btn {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.battle-error-banner {
+  width: 100%;
+  background: rgba(255, 59, 92, 0.16);
+  border: 1px solid rgba(255, 59, 92, 0.48);
+  border-radius: 11px;
+  padding: 8px 11px;
+  color: #ffd0d8;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.battle-rules-box {
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  background: rgba(255, 212, 59, 0.06);
+  border: 1px solid rgba(255, 212, 59, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rule-label {
+  font-size: 13px;
+  color: #ffd43b;
+}
+
+.rule-pill {
+  min-height: 31px;
+  padding: 3px 2px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: -0.4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rule-pill.active {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.22);
+  color: #fff;
+}
+
+.lobby-rule-row {
+  margin-top: 3px;
+}
+
+.team-pick-pill {
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.team-pick-pill.red.active {
+  border-color: #ff4d6d;
+  background: rgba(255, 77, 109, 0.24);
+  color: #fff;
+}
+
+.team-pick-pill.blue.active {
+  border-color: #339af0;
+  background: rgba(51, 154, 240, 0.24);
+  color: #fff;
+}
+
+.team-pick-pill:disabled,
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kakao-stat-wide {
+  grid-column: 1 / -1;
+}
+
+.end-board-wrap {
+  width: 100%;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.battle-board-card {
+  width: 100%;
+  background: rgba(255, 212, 59, 0.07);
+  border: 1px solid rgba(255, 212, 59, 0.34);
+  border-radius: 14px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.battle-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.battle-board-code {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #ffd43b;
+}
+
+.battle-timer-pill {
+  font-size: 12px;
+  font-weight: 900;
+  color: #a8ffd0;
+  background: rgba(0, 230, 118, 0.16);
+  border: 1px solid rgba(0, 230, 118, 0.38);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.battle-timer-pill.closed {
+  color: #ffd0d8;
+  background: rgba(255, 59, 92, 0.18);
+  border-color: rgba(255, 59, 92, 0.45);
+}
+
+.battle-board-rules {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.team-vs-box {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.team-side {
+  padding: 7px 6px;
+  border-radius: 10px;
+  text-align: center;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.team-side.red.winner {
+  border-color: #ff4d6d;
+  background: rgba(255, 77, 109, 0.22);
+}
+
+.team-side.blue.winner {
+  border-color: #339af0;
+  background: rgba(51, 154, 240, 0.22);
+}
+
+.team-side-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.team-side-avg {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0;
+}
+
+.team-side-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.team-vs-mid {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffd43b;
+}
+
+.coop-box {
+  background: rgba(0, 229, 255, 0.09);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.coop-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.coop-tier {
+  font-size: 14px;
+  font-weight: 900;
+  color: #00e5ff;
+}
+
+.coop-total {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+}
+
+.coop-bar-bg {
+  width: 100%;
+  height: 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.coop-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00e5ff, #ffd43b);
+  border-radius: 5px;
+}
+
+.coop-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
 }
 
 .end-meta-pills {

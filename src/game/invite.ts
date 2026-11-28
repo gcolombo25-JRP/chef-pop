@@ -1,15 +1,85 @@
 import { BATTLE_SUB_MODES, DIFFICULTIES, THEMES } from './themes';
-import type { BattleSubMode, DifficultyId, GameConfig, PlayMode, ThemeId } from './types';
+import type {
+  BattleDurationMinutes,
+  BattleMaxAttempts,
+  BattleRules,
+  BattleScoringMode,
+  BattleSubMode,
+  DifficultyId,
+  GameConfig,
+  PlayMode,
+  ThemeId,
+} from './types';
 
 export interface ParsedInvite {
   config: GameConfig;
   isInvited: boolean;
 }
 
+export const DEFAULT_BATTLE_RULES: BattleRules = {
+  maxAttempts: 3,
+  scoringMode: 'best',
+  durationMinutes: 1440,
+};
+
+export const BATTLE_ATTEMPT_OPTIONS: readonly { value: BattleMaxAttempts; label: string }[] = [
+  { value: 1, label: '1회 단판' },
+  { value: 3, label: '3회 도전' },
+  { value: 0, label: '무제한' },
+];
+
+export const BATTLE_SCORING_OPTIONS: readonly { value: BattleScoringMode; label: string }[] = [
+  { value: 'best', label: '최고점' },
+  { value: 'avg', label: '평균점' },
+  { value: 'last', label: '마지막 점수' },
+];
+
+export const BATTLE_DURATION_OPTIONS: readonly { value: BattleDurationMinutes; label: string }[] = [
+  { value: 10, label: '10분' },
+  { value: 60, label: '1시간' },
+  { value: 1440, label: '24시간' },
+  { value: 4320, label: '72시간' },
+];
+
+export function formatAttemptsLabel(maxAttempts: BattleMaxAttempts): string {
+  if (maxAttempts === 1) return '1회 단판';
+  if (maxAttempts === 3) return '최대 3회';
+  return '무제한';
+}
+
+export function formatScoringLabel(scoringMode: BattleScoringMode): string {
+  if (scoringMode === 'avg') return '평균점';
+  if (scoringMode === 'last') return '마지막 점수';
+  return '최고점';
+}
+
+export function formatDurationLabel(durationMinutes: BattleDurationMinutes): string {
+  if (durationMinutes === 10) return '10분 마감';
+  if (durationMinutes === 60) return '1시간 마감';
+  if (durationMinutes === 4320) return '72시간 마감';
+  return '24시간 마감';
+}
+
+export function formatRulesSummary(rules: BattleRules): string {
+  return `${formatAttemptsLabel(rules.maxAttempts)} · ${formatScoringLabel(rules.scoringMode)} · ${formatDurationLabel(rules.durationMinutes)}`;
+}
+
+export function generateRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = 'CP';
+  for (let i = 0; i < 6; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
 const VALID_THEMES: readonly ThemeId[] = ['banchan', 'tanghulu', 'cocktail'];
 const VALID_DIFFS: readonly DifficultyId[] = ['mild', 'spicy', 'buldak', 'hell'];
 const VALID_MODES: readonly PlayMode[] = ['solo', 'battle'];
 const VALID_SUBS: readonly BattleSubMode[] = ['1v1', '2v2', '3v3', 'coop'];
+const VALID_ATTEMPTS: readonly BattleMaxAttempts[] = [0, 1, 3];
+const VALID_SCORINGS: readonly BattleScoringMode[] = ['best', 'avg', 'last'];
+const VALID_DURATIONS: readonly BattleDurationMinutes[] = [10, 60, 1440, 4320];
 
 export function parseInviteFromUrl(): ParsedInvite {
   const defaultConfig: GameConfig = {
@@ -17,6 +87,8 @@ export function parseInviteFromUrl(): ParsedInvite {
     difficultyId: 'spicy',
     playMode: 'solo',
     battleSubMode: '1v1',
+    battleRules: { ...DEFAULT_BATTLE_RULES },
+    team: 'red',
   };
 
   if (typeof window === 'undefined') {
@@ -29,21 +101,45 @@ export function parseInviteFromUrl(): ParsedInvite {
   const modeParam = params.get('mode') as PlayMode | null;
   const subParam = params.get('sub') as BattleSubMode | null;
   const seedParam = params.get('seed');
+  const roomParam = params.get('room')?.trim().toUpperCase() || undefined;
   const targetParam = params.get('target');
+  const attParam = params.get('att');
+  const scoreParam = params.get('score') as BattleScoringMode | null;
+  const durParam = params.get('dur');
 
-  const hasInviteParams = Boolean(seedParam || themeParam || modeParam);
   const parsedSeed = seedParam ? Number.parseInt(seedParam, 10) : NaN;
   const parsedTarget = targetParam ? Number.parseInt(targetParam, 10) : NaN;
+  const parsedAtt = attParam !== null ? Number.parseInt(attParam, 10) : NaN;
+  const parsedDur = durParam !== null ? Number.parseInt(durParam, 10) : NaN;
+  const validAtt = VALID_ATTEMPTS.find((v) => v === parsedAtt) ?? DEFAULT_BATTLE_RULES.maxAttempts;
+  const validDur = VALID_DURATIONS.find((v) => v === parsedDur) ?? DEFAULT_BATTLE_RULES.durationMinutes;
+
+  const hasInviteParams = Boolean(roomParam || seedParam || themeParam || modeParam);
 
   return {
-    isInvited: hasInviteParams && Number.isFinite(parsedSeed),
+    isInvited: hasInviteParams && (Boolean(roomParam) || Number.isFinite(parsedSeed)),
     config: {
       themeId: themeParam && VALID_THEMES.includes(themeParam) ? themeParam : defaultConfig.themeId,
       difficultyId:
         diffParam && VALID_DIFFS.includes(diffParam) ? diffParam : defaultConfig.difficultyId,
-      playMode: modeParam && VALID_MODES.includes(modeParam) ? modeParam : defaultConfig.playMode,
+      playMode:
+        roomParam || (modeParam && VALID_MODES.includes(modeParam))
+          ? roomParam
+            ? 'battle'
+            : (modeParam as PlayMode)
+          : defaultConfig.playMode,
       battleSubMode:
         subParam && VALID_SUBS.includes(subParam) ? subParam : defaultConfig.battleSubMode,
+      battleRules: {
+        maxAttempts: validAtt,
+        scoringMode:
+          scoreParam && VALID_SCORINGS.includes(scoreParam)
+            ? scoreParam
+            : DEFAULT_BATTLE_RULES.scoringMode,
+        durationMinutes: validDur,
+      },
+      team: 'red',
+      roomCode: roomParam && /^[A-Z0-9_-]{4,24}$/.test(roomParam) ? roomParam : undefined,
       seed: Number.isFinite(parsedSeed) && parsedSeed > 0 ? parsedSeed : undefined,
       challengeTarget:
         Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : undefined,
@@ -51,7 +147,12 @@ export function parseInviteFromUrl(): ParsedInvite {
   };
 }
 
-export function buildInviteUrl(config: GameConfig, seed: number, targetScore?: number): string {
+export function buildInviteUrl(
+  config: GameConfig,
+  seed: number,
+  targetScore?: number,
+  roomCode?: string,
+): string {
   const base = `${window.location.origin}${window.location.pathname}`;
   const params = new URLSearchParams({
     theme: config.themeId,
@@ -60,6 +161,15 @@ export function buildInviteUrl(config: GameConfig, seed: number, targetScore?: n
     sub: config.battleSubMode,
     seed: String(seed),
   });
+  const effectiveRoom = roomCode ?? config.roomCode;
+  if (effectiveRoom) {
+    params.set('room', effectiveRoom);
+  }
+  if (config.playMode === 'battle') {
+    params.set('att', String(config.battleRules.maxAttempts));
+    params.set('score', config.battleRules.scoringMode);
+    params.set('dur', String(config.battleRules.durationMinutes));
+  }
   if (targetScore && targetScore > 0) {
     params.set('target', String(targetScore));
   }
@@ -79,11 +189,12 @@ export async function shareKakaoInvite(
       ? `🏆 대결 게임 (${sub?.icon ?? ''} ${sub?.label ?? config.battleSubMode})`
       : '🧘 혼자 연습';
 
-  const url = buildInviteUrl(config, seed, score);
+  const url = buildInviteUrl(config, seed, score, config.roomCode);
+  const rulesLine = formatRulesSummary(config.battleRules);
   const title = `스냅팝 90 - ${theme.icon} ${theme.label} 대결 초청장`;
   const text = score
-    ? `[스냅팝 90 도전장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n내 기록 ${score.toLocaleString()}점에 도전해 봐! (동일 보드 시드 #${seed})`
-    : `[스냅팝 90 카톡 초청장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n같은 보드에서 90초 요리 대결하자! (시드 #${seed})`;
+    ? `[스냅팝 90 도전장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n내 기록 ${score.toLocaleString()}점에 도전해 봐! (시드 #${seed})`
+    : `[스냅팝 90 카톡 초청장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n같은 보드에서 90초 요리 대결하자! (시드 #${seed})`;
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
@@ -93,7 +204,6 @@ export async function shareKakaoInvite(
       if (err instanceof Error && err.name === 'AbortError') {
         return 'failed';
       }
-      // fallback to clipboard
     }
   }
 

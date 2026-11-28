@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
+  BATTLE_ATTEMPT_OPTIONS,
+  BATTLE_DURATION_OPTIONS,
+  BATTLE_SCORING_OPTIONS,
+  formatRulesSummary,
+} from '../game/invite';
+import {
   BATTLE_SUB_MODES,
   DIFFICULTIES,
   DIFFICULTY_LIST,
@@ -8,20 +14,34 @@ import {
   getActiveColors,
   getAvailableRecipes,
 } from '../game/themes';
-import type { BattleSubMode, DifficultyId, GameConfig, PlayMode, ThemeId } from '../game/types';
+import type {
+  BattleDurationMinutes,
+  BattleMaxAttempts,
+  BattleScoringMode,
+  BattleSubMode,
+  BattleTeam,
+  DifficultyId,
+  GameConfig,
+  PlayMode,
+  ThemeId,
+} from '../game/types';
 import {
   fetchLeaderboard,
   fetchPlayerRecentRecords,
   fetchPlayerRecipeCollection,
   fetchSeedRanking,
   isSupabaseConfigured,
+  type BattleRoomScoreboard,
   type GameRecordRow,
   type LeaderboardEntry,
 } from '../lib/supabase';
+import { BattleScoreboard } from './BattleScoreboard';
 
 interface StartOverlayProps {
   config: GameConfig;
   isInvited: boolean;
+  roomScoreboard: BattleRoomScoreboard | null;
+  battleError: string | null;
   playerId: string;
   nickname: string;
   dataRefreshKey: number;
@@ -34,6 +54,11 @@ interface StartOverlayProps {
   onChangeDifficulty: (difficultyId: DifficultyId) => void;
   onChangePlayMode: (playMode: PlayMode) => void;
   onChangeBattleSubMode: (subMode: BattleSubMode) => void;
+  onChangeMaxAttempts: (maxAttempts: BattleMaxAttempts) => void;
+  onChangeScoringMode: (scoringMode: BattleScoringMode) => void;
+  onChangeDurationMinutes: (durationMinutes: BattleDurationMinutes) => void;
+  onChangeTeam: (team: BattleTeam) => void;
+  onLeaveInvitedRoom: () => void;
   onStart: () => void;
   onOpenInviteCard: () => void;
 }
@@ -60,6 +85,8 @@ function formatShortDate(iso: string): string {
 export function StartOverlay({
   config,
   isInvited,
+  roomScoreboard,
+  battleError,
   playerId,
   nickname,
   dataRefreshKey,
@@ -72,6 +99,11 @@ export function StartOverlay({
   onChangeDifficulty,
   onChangePlayMode,
   onChangeBattleSubMode,
+  onChangeMaxAttempts,
+  onChangeScoringMode,
+  onChangeDurationMinutes,
+  onChangeTeam,
+  onLeaveInvitedRoom,
   onStart,
   onOpenInviteCard,
 }: StartOverlayProps) {
@@ -80,14 +112,26 @@ export function StartOverlay({
   const activeColors = getActiveColors(config.themeId, config.difficultyId);
   const availableRecipes = getAvailableRecipes(config.themeId, config.difficultyId);
 
-  const [activeTab, setActiveTab] = useState<LobbyPanelTab>('recipes');
+  const [activeTab, setActiveTab] = useState<LobbyPanelTab>(
+    isInvited && config.roomCode ? 'ranking' : 'recipes',
+  );
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [seedRanking, setSeedRanking] = useState<LeaderboardEntry[]>([]);
   const [recentRecords, setRecentRecords] = useState<GameRecordRow[]>([]);
   const [recipeCounts, setRecipeCounts] = useState<Record<string, number>>({});
   const [loadingTab, setLoadingTab] = useState(false);
 
-  // 현재 테마 레시피 도감 완성 횟수 불러오기
+  const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
+  const lockedByRoom = Boolean(isInvited && config.roomCode);
+  const isTeamMode = config.playMode === 'battle' && (config.battleSubMode === '2v2' || config.battleSubMode === '3v3');
+  const isRoomExpired = Boolean(roomScoreboard?.room.isExpired);
+  const isAttemptsExhausted = Boolean(
+    roomScoreboard &&
+      roomScoreboard.room.maxAttempts > 0 &&
+      (myRoomEntry?.attemptsUsed ?? 0) >= roomScoreboard.room.maxAttempts,
+  );
+  const startDisabled = lockedByRoom && (isRoomExpired || isAttemptsExhausted);
+
   useEffect(() => {
     let cancelled = false;
     void fetchPlayerRecipeCollection(playerId, config.themeId).then((counts) => {
@@ -98,7 +142,6 @@ export function StartOverlay({
     };
   }, [playerId, config.themeId, dataRefreshKey]);
 
-  // 탭 전환 또는 테마/난도 변경 시 랭킹 / 내 기록 조회
   useEffect(() => {
     if (activeTab === 'recipes') return;
     let cancelled = false;
@@ -107,7 +150,7 @@ export function StartOverlay({
     if (activeTab === 'ranking') {
       const promises: [Promise<LeaderboardEntry[]>, Promise<LeaderboardEntry[]>] = [
         fetchLeaderboard(config.themeId, config.difficultyId, 10),
-        config.seed ? fetchSeedRanking(config.seed, 10) : Promise.resolve([]),
+        !roomScoreboard && config.seed ? fetchSeedRanking(config.seed, 10) : Promise.resolve([]),
       ];
       void Promise.all(promises).then(([board, seedBoard]) => {
         if (cancelled) return;
@@ -126,7 +169,15 @@ export function StartOverlay({
     return () => {
       cancelled = true;
     };
-  }, [activeTab, config.themeId, config.difficultyId, config.seed, playerId, dataRefreshKey]);
+  }, [
+    activeTab,
+    config.themeId,
+    config.difficultyId,
+    config.seed,
+    roomScoreboard,
+    playerId,
+    dataRefreshKey,
+  ]);
 
   const unlockedCount = availableRecipes.filter((r) => (recipeCounts[r.id] ?? 0) > 0).length;
 
@@ -146,12 +197,38 @@ export function StartOverlay({
                 {fullscreenActive ? '🗗 축소' : '⛶ 전체화면'}
               </button>
             )}
-            {isInvited && config.seed && (
-              <span className="invite-seed-badge">⚔️ 시드 #{config.seed}</span>
+            {lockedByRoom && config.roomCode && (
+              <span className="invite-seed-badge">⚔️ 방 #{config.roomCode}</span>
             )}
           </div>
           <h1 className="game-title">스냅팝 90</h1>
         </div>
+
+        {/* 초청장 대결방 입장 안내 (방장 룰 고정) */}
+        {lockedByRoom && (
+          <div className="invited-room-banner">
+            <div className="invited-room-top">
+              <span>⚖️ 공정 대결방 입장 ({formatRulesSummary(config.battleRules)})</span>
+              <button type="button" className="mini-leave-btn" onClick={onLeaveInvitedRoom}>
+                새 방 만들기
+              </button>
+            </div>
+            {roomScoreboard && myRoomEntry && (
+              <div className="invited-room-sub">
+                내 도전:{' '}
+                <strong>
+                  {myRoomEntry.attemptsUsed}
+                  {roomScoreboard.room.maxAttempts > 0
+                    ? `/${roomScoreboard.room.maxAttempts}회`
+                    : '회 (무제한)'}
+                </strong>{' '}
+                · 인정 점수 <strong>{myRoomEntry.countedScore.toLocaleString()}점</strong>
+              </div>
+            )}
+          </div>
+        )}
+
+        {battleError && <div className="battle-error-banner">{battleError}</div>}
 
         {/* 0. 셰프 닉네임 1줄 입력 */}
         <div className="lobby-inline-row">
@@ -189,7 +266,8 @@ export function StartOverlay({
               <button
                 key={t.id}
                 type="button"
-                className={`lobby-pill${config.themeId === t.id ? ' active' : ''}`}
+                disabled={lockedByRoom}
+                className={`lobby-pill${config.themeId === t.id ? ' active' : ''}${lockedByRoom && config.themeId !== t.id ? ' disabled' : ''}`}
                 onClick={() => onChangeTheme(t.id)}
               >
                 <span className="pill-emoji">{t.icon}</span>
@@ -217,7 +295,8 @@ export function StartOverlay({
                 <button
                   key={d.id}
                   type="button"
-                  className={`lobby-pill diff-${d.id}${config.difficultyId === d.id ? ' active' : ''}`}
+                  disabled={lockedByRoom}
+                  className={`lobby-pill diff-${d.id}${config.difficultyId === d.id ? ' active' : ''}${lockedByRoom && config.difficultyId !== d.id ? ' disabled' : ''}`}
                   onClick={() => onChangeDifficulty(d.id)}
                 >
                   <span className="pill-emoji">{d.icon}</span>
@@ -236,7 +315,8 @@ export function StartOverlay({
             <div className="lobby-pill-row lobby-grid-2">
               <button
                 type="button"
-                className={`lobby-pill lobby-pill-mode${config.playMode === 'solo' ? ' active' : ''}`}
+                disabled={lockedByRoom}
+                className={`lobby-pill lobby-pill-mode${config.playMode === 'solo' ? ' active' : ''}${lockedByRoom ? ' disabled' : ''}`}
                 onClick={() => onChangePlayMode('solo')}
               >
                 <span className="pill-emoji">🧘</span>
@@ -244,6 +324,7 @@ export function StartOverlay({
               </button>
               <button
                 type="button"
+                disabled={lockedByRoom}
                 className={`lobby-pill lobby-pill-mode${config.playMode === 'battle' ? ' active battle' : ''}`}
                 onClick={() => onChangePlayMode('battle')}
               >
@@ -254,21 +335,108 @@ export function StartOverlay({
           </div>
 
           {config.playMode === 'battle' && (
-            <div className="lobby-inline-row lobby-submode-inline">
-              <span className="lobby-inline-label lobby-sub-arrow">➔</span>
-              <div className="lobby-pill-row lobby-grid-4">
-                {BATTLE_SUB_MODES.map((sub) => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}`}
-                    onClick={() => onChangeBattleSubMode(sub.id)}
-                  >
-                    {sub.icon} {SHORT_BATTLE_LABELS[sub.id]}
-                  </button>
-                ))}
+            <>
+              <div className="lobby-inline-row lobby-submode-inline">
+                <span className="lobby-inline-label lobby-sub-arrow">➔</span>
+                <div className="lobby-pill-row lobby-grid-4">
+                  {BATTLE_SUB_MODES.map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      disabled={lockedByRoom}
+                      className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}${lockedByRoom && config.battleSubMode !== sub.id ? ' disabled' : ''}`}
+                      onClick={() => onChangeBattleSubMode(sub.id)}
+                    >
+                      {sub.icon} {SHORT_BATTLE_LABELS[sub.id]}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+
+              {/* 팀전(2:2, 3:3) 팀 선택 */}
+              {isTeamMode && (
+                <div className="lobby-inline-row lobby-rule-row">
+                  <span className="lobby-inline-label">팀</span>
+                  <div className="lobby-pill-row lobby-grid-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'red')}
+                      className={`team-pick-pill red${(myRoomEntry?.team ?? config.team) === 'red' ? ' active' : ''}`}
+                      onClick={() => onChangeTeam('red')}
+                    >
+                      🔴 레드팀
+                      {roomScoreboard?.teams
+                        ? ` (${roomScoreboard.teams.red.count}/${roomScoreboard.teams.capacity})`
+                        : ''}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'blue')}
+                      className={`team-pick-pill blue${(myRoomEntry?.team ?? config.team) === 'blue' ? ' active' : ''}`}
+                      onClick={() => onChangeTeam('blue')}
+                    >
+                      🔵 블루팀
+                      {roomScoreboard?.teams
+                        ? ` (${roomScoreboard.teams.blue.count}/${roomScoreboard.teams.capacity})`
+                        : ''}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 방장 공정 룰 설정 (횟수 / 집계 / 마감) */}
+              {!lockedByRoom && (
+                <div className="battle-rules-box">
+                  <div className="lobby-inline-row">
+                    <span className="lobby-inline-label rule-label">횟수</span>
+                    <div className="lobby-pill-row lobby-grid-3">
+                      {BATTLE_ATTEMPT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`rule-pill${config.battleRules.maxAttempts === opt.value ? ' active' : ''}`}
+                          onClick={() => onChangeMaxAttempts(opt.value)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="lobby-inline-row">
+                    <span className="lobby-inline-label rule-label">집계</span>
+                    <div className="lobby-pill-row lobby-grid-3">
+                      {BATTLE_SCORING_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`rule-pill${config.battleRules.scoringMode === opt.value ? ' active' : ''}`}
+                          onClick={() => onChangeScoringMode(opt.value)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="lobby-inline-row">
+                    <span className="lobby-inline-label rule-label">마감</span>
+                    <div className="lobby-pill-row lobby-grid-4">
+                      {BATTLE_DURATION_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`rule-pill${config.battleRules.durationMinutes === opt.value ? ' active' : ''}`}
+                          onClick={() => onChangeDurationMinutes(opt.value)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -363,7 +531,11 @@ export function StartOverlay({
 
           {activeTab === 'ranking' && (
             <div className="rank-panel">
-              {config.seed && seedRanking.length > 0 && (
+              {roomScoreboard && (
+                <BattleScoreboard scoreboard={roomScoreboard} playerId={playerId} />
+              )}
+
+              {!roomScoreboard && config.seed && seedRanking.length > 0 && (
                 <div className="rank-block">
                   <div className="rank-block-title">⚔️ 시드 #{config.seed} 대결 순위</div>
                   <div className="rank-list">
@@ -385,7 +557,10 @@ export function StartOverlay({
                           {entry.nickname}
                           {entry.playerId === playerId ? ' (나)' : ''}
                         </span>
-                        <span className="rank-meta">{theme.vesselIcon}{entry.recipesCompleted}</span>
+                        <span className="rank-meta">
+                          {theme.vesselIcon}
+                          {entry.recipesCompleted}
+                        </span>
                         <span className="rank-score">{entry.score.toLocaleString()}</span>
                       </div>
                     ))}
@@ -395,7 +570,7 @@ export function StartOverlay({
 
               <div className="rank-block">
                 <div className="rank-block-title">
-                  {theme.icon} {theme.label} · {diff.icon} {diff.label} TOP 10
+                  {theme.icon} {theme.label} · {diff.icon} {diff.label} 전체 TOP 10
                 </div>
 
                 {!isSupabaseConfigured ? (
@@ -443,9 +618,7 @@ export function StartOverlay({
 
           {activeTab === 'history' && (
             <div className="rank-panel">
-              <div className="rank-block-title">
-                📜 {nickname || '내'} 최근 플레이 기록
-              </div>
+              <div className="rank-block-title">📜 {nickname || '내'} 최근 플레이 기록</div>
               {loadingTab ? (
                 <div className="rank-empty">기록 불러오는 중...</div>
               ) : recentRecords.length === 0 ? (
@@ -462,7 +635,11 @@ export function StartOverlay({
                         <div className="history-left">
                           <span className="history-tags">
                             {recTheme?.icon} {recTheme?.label} · {recDiff?.icon} {recDiff?.label}
-                            {rec.playMode === 'battle' ? ` · ⚔️#${rec.seed}` : ''}
+                            {rec.roomCode
+                              ? ` · ⚔️#${rec.roomCode}`
+                              : rec.playMode === 'battle'
+                                ? ` · ⚔️#${rec.seed}`
+                                : ''}
                           </span>
                           <span className="history-sub">
                             {recTheme?.vesselIcon} {rec.recipesCompleted}요리 · 최대 {rec.maxCombo}콤보 ·{' '}
@@ -483,8 +660,17 @@ export function StartOverlay({
       {/* 하단 고정 대형 액션 버튼 */}
       <div className="start-footer">
         <div className={`cta-row${config.playMode === 'battle' ? ' dual' : ''}`}>
-          <button type="button" className="btn-primary btn-cta-main" onClick={onStart}>
-            🔥 요리 시작하기
+          <button
+            type="button"
+            className="btn-primary btn-cta-main"
+            disabled={startDisabled}
+            onClick={onStart}
+          >
+            {isRoomExpired
+              ? '🔒 대결 마감됨'
+              : isAttemptsExhausted
+                ? '🚫 도전 횟수 소진'
+                : '🔥 요리 시작하기'}
           </button>
           {config.playMode === 'battle' && (
             <button type="button" className="btn-kakao" onClick={onOpenInviteCard}>
