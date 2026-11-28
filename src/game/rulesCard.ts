@@ -70,7 +70,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       `• 개인전 / 2:2 · 3:3 팀전 / 협동전 (100% 동일 보드 공정 승부)\n` +
       `• 닉네임만 입력하면 실시간 전체 랭킹 & 미슐랭 3스타 도전 👑\n\n` +
       `심심할 때 딱 90초만 한 판 해보세요! 👇\n` +
-      `https://gcolombo25-jrp.github.io/chef-pop/`,
+      `https://snappop90.pages.dev/`,
   },
   basic: {
     tab: 'basic',
@@ -125,7 +125,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       `🍲 상단 제시 요리 완성 시 기본 보너스 +50% 추가!\n` +
       `🔥 4콤보=8초 점수 2배 피버 | 8개+ 대량 낙하=+3초 보너스\n` +
       `🎁 재료 15개마다 💣폭탄 · 🌈무지개 · ⚡레이저 획득!\n` +
-      `지금 바로 도전 👉 https://gcolombo25-jrp.github.io/chef-pop/`,
+      `지금 바로 도전 👉 https://snappop90.pages.dev/`,
   },
   battle: {
     tab: 'battle',
@@ -179,7 +179,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       `🎲 초청장 1장 = 100% 동일 보드 · 시작 시 횟수 선차감(리셋 차단)\n` +
       `⚖️ 방장 설정: 횟수(1회/3회/무제한) · 집계(최고/평균/마지막) · 마감(10분~72시간)\n` +
       `🏆 개인전(점수순) · 팀전 2:2/3:3(팀 평균 점수) · 협동전(합산 미슐랭 등급)\n` +
-      `지금 바로 대결하기 👉 https://gcolombo25-jrp.github.io/chef-pop/`,
+      `지금 바로 대결하기 👉 https://snappop90.pages.dev/`,
   },
 };
 
@@ -395,7 +395,7 @@ export async function renderRulesCardBlob(tab: RulesCardTab): Promise<Blob | nul
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#94a3b8';
   ctx.font = '800 20px sans-serif';
-  ctx.fillText('gcolombo25-jrp.github.io/chef-pop', W / 2, H - 54);
+  ctx.fillText('snappop90.pages.dev', W / 2, H - 54);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
@@ -409,7 +409,7 @@ export async function shareRulesCard(
   const url =
     typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://gcolombo25-jrp.github.io/chef-pop/';
+      : 'https://snappop90.pages.dev/';
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {

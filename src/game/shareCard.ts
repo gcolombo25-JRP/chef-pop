@@ -261,7 +261,7 @@ export async function renderKakaoCardBlob(data: KakaoCardData): Promise<Blob | n
 
   ctx.fillStyle = '#64748b';
   ctx.font = '700 20px sans-serif';
-  ctx.fillText('gcolombo25-jrp.github.io/chef-pop', W / 2, 846);
+  ctx.fillText('snappop90.pages.dev', W / 2, 846);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
