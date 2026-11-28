@@ -246,54 +246,82 @@ export function App() {
     [playerProfile],
   );
 
-  const handleChangeTheme = useCallback((themeId: ThemeId) => {
-    setBattleError(null);
-    setConfig((prev) => ({ ...prev, themeId, roomCode: undefined, seed: undefined }));
-  }, []);
+  const handleChangeTheme = useCallback(
+    (themeId: ThemeId) => {
+      if (isInvited) return;
+      setBattleError(null);
+      setConfig((prev) => ({ ...prev, themeId, roomCode: undefined, seed: undefined }));
+    },
+    [isInvited],
+  );
 
-  const handleChangeDifficulty = useCallback((difficultyId: DifficultyId) => {
-    setBattleError(null);
-    setConfig((prev) => ({ ...prev, difficultyId, roomCode: undefined, seed: undefined }));
-  }, []);
+  const handleChangeDifficulty = useCallback(
+    (difficultyId: DifficultyId) => {
+      if (isInvited) return;
+      setBattleError(null);
+      setConfig((prev) => ({ ...prev, difficultyId, roomCode: undefined, seed: undefined }));
+    },
+    [isInvited],
+  );
 
-  const handleChangePlayMode = useCallback((playMode: PlayMode) => {
-    setBattleError(null);
-    setConfig((prev) => ({
-      ...prev,
-      playMode,
-      roomCode: playMode === 'solo' ? undefined : prev.roomCode,
-      seed: playMode === 'solo' ? undefined : prev.seed,
-    }));
-  }, []);
+  const handleChangePlayMode = useCallback(
+    (playMode: PlayMode) => {
+      if (isInvited) return;
+      setBattleError(null);
+      setConfig((prev) => ({
+        ...prev,
+        playMode,
+        roomCode: playMode === 'solo' ? undefined : prev.roomCode,
+        seed: playMode === 'solo' ? undefined : prev.seed,
+      }));
+    },
+    [isInvited],
+  );
 
-  const handleChangeBattleSubMode = useCallback((battleSubMode: BattleSubMode) => {
-    setBattleError(null);
-    setConfig((prev) => ({ ...prev, battleSubMode, roomCode: undefined, seed: undefined }));
-  }, []);
+  const handleChangeBattleSubMode = useCallback(
+    (battleSubMode: BattleSubMode) => {
+      if (isInvited) return;
+      setBattleError(null);
+      setConfig((prev) => ({ ...prev, battleSubMode, roomCode: undefined, seed: undefined }));
+    },
+    [isInvited],
+  );
 
-  const handleChangeMaxAttempts = useCallback((maxAttempts: BattleMaxAttempts) => {
-    setConfig((prev) => ({
-      ...prev,
-      roomCode: undefined,
-      battleRules: { ...prev.battleRules, maxAttempts },
-    }));
-  }, []);
+  const handleChangeMaxAttempts = useCallback(
+    (maxAttempts: BattleMaxAttempts) => {
+      if (isInvited) return;
+      setConfig((prev) => ({
+        ...prev,
+        roomCode: undefined,
+        battleRules: { ...prev.battleRules, maxAttempts },
+      }));
+    },
+    [isInvited],
+  );
 
-  const handleChangeScoringMode = useCallback((scoringMode: BattleScoringMode) => {
-    setConfig((prev) => ({
-      ...prev,
-      roomCode: undefined,
-      battleRules: { ...prev.battleRules, scoringMode },
-    }));
-  }, []);
+  const handleChangeScoringMode = useCallback(
+    (scoringMode: BattleScoringMode) => {
+      if (isInvited) return;
+      setConfig((prev) => ({
+        ...prev,
+        roomCode: undefined,
+        battleRules: { ...prev.battleRules, scoringMode },
+      }));
+    },
+    [isInvited],
+  );
 
-  const handleChangeDurationMinutes = useCallback((durationMinutes: BattleDurationMinutes) => {
-    setConfig((prev) => ({
-      ...prev,
-      roomCode: undefined,
-      battleRules: { ...prev.battleRules, durationMinutes },
-    }));
-  }, []);
+  const handleChangeDurationMinutes = useCallback(
+    (durationMinutes: BattleDurationMinutes) => {
+      if (isInvited) return;
+      setConfig((prev) => ({
+        ...prev,
+        roomCode: undefined,
+        battleRules: { ...prev.battleRules, durationMinutes },
+      }));
+    },
+    [isInvited],
+  );
 
   const handleChangeTeam = useCallback((team: BattleTeam) => {
     setBattleError(null);

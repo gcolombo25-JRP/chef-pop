@@ -118,9 +118,7 @@ export function StartOverlay({
   const activeColors = getActiveColors(config.themeId, config.difficultyId);
   const availableRecipes = getAvailableRecipes(config.themeId, config.difficultyId);
 
-  const [activeTab, setActiveTab] = useState<LobbyPanelTab>(
-    isInvited && config.roomCode ? 'ranking' : 'recipes',
-  );
+  const [activeTab, setActiveTab] = useState<LobbyPanelTab>(isInvited ? 'ranking' : 'recipes');
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [seedRanking, setSeedRanking] = useState<LeaderboardEntry[]>([]);
   const [recentRecords, setRecentRecords] = useState<GameRecordRow[]>([]);
@@ -135,8 +133,9 @@ export function StartOverlay({
   };
 
   const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
-  const lockedByRoom = Boolean(isInvited && config.roomCode);
+  const lockedByRoom = Boolean(isInvited);
   const isTeamMode = config.playMode === 'battle' && (config.battleSubMode === '2v2' || config.battleSubMode === '3v3');
+  const subMeta = BATTLE_SUB_MODES.find((s) => s.id === config.battleSubMode);
   const isRoomExpired = Boolean(roomScoreboard?.room.isExpired);
   const isAttemptsExhausted = Boolean(
     roomScoreboard &&
@@ -240,244 +239,349 @@ export function StartOverlay({
           <h1 className="game-title">스냅팝 90</h1>
         </div>
 
-        {/* 초청장 대결방 입장 안내 (방장 룰 고정) */}
-        {lockedByRoom && (
-          <div className="invited-room-banner">
-            <div className="invited-room-top">
-              <span>⚖️ 공정 대결방 입장 ({formatRulesSummary(config.battleRules)})</span>
-              <button type="button" className="mini-leave-btn" onClick={onLeaveInvitedRoom}>
-                새 방 만들기
-              </button>
+        {/* 초청장 대결방 입장 시: 조건 변경 불가 + 고정 조건 요약 카드만 표시 */}
+        {lockedByRoom ? (
+          <>
+            <div className="invited-lock-card">
+              <div className="invited-lock-header">
+                <span>
+                  🔒 초청 대결 조건 (변경 불가)
+                  {roomScoreboard?.room.hostNickname
+                    ? ` · 방장 ${roomScoreboard.room.hostNickname}`
+                    : ''}
+                </span>
+                <button type="button" className="mini-leave-btn" onClick={onLeaveInvitedRoom}>
+                  일반 모드로
+                </button>
+              </div>
+
+              <div className="invited-lock-grid">
+                <div className="invited-lock-item">
+                  <span className="invited-lock-k">테마</span>
+                  <span className="invited-lock-v">
+                    {theme.icon} {theme.label}
+                  </span>
+                </div>
+                <div className="invited-lock-item">
+                  <span className="invited-lock-k">식성</span>
+                  <span className="invited-lock-v">
+                    {diff.icon} {diff.label}
+                  </span>
+                </div>
+                <div className="invited-lock-item">
+                  <span className="invited-lock-k">대결 방식</span>
+                  <span className="invited-lock-v">
+                    {subMeta?.icon} {subMeta?.label ?? SHORT_BATTLE_LABELS[config.battleSubMode]}
+                  </span>
+                </div>
+                <div className="invited-lock-item">
+                  <span className="invited-lock-k">방 / 시드</span>
+                  <span className="invited-lock-v">
+                    {config.roomCode ? `#${config.roomCode}` : `#${config.seed}`}
+                  </span>
+                </div>
+              </div>
+
+              <div className="invited-lock-rules">
+                ⚖️ 공정 룰: <strong>{formatRulesSummary(config.battleRules)}</strong>
+              </div>
+
+              {config.challengeTarget && (
+                <div className="invited-lock-sub">
+                  🎯 도전 목표 점수: <strong>{config.challengeTarget.toLocaleString()}점</strong>
+                </div>
+              )}
+
+              {roomScoreboard && (
+                <div className="invited-lock-sub">
+                  내 도전:{' '}
+                  <strong>
+                    {myRoomEntry?.attemptsUsed ?? 0}
+                    {roomScoreboard.room.maxAttempts > 0
+                      ? `/${roomScoreboard.room.maxAttempts}회`
+                      : '회 (무제한)'}
+                  </strong>{' '}
+                  · 현재 인정 점수{' '}
+                  <strong>{(myRoomEntry?.countedScore ?? 0).toLocaleString()}점</strong>
+                </div>
+              )}
             </div>
-            {roomScoreboard && myRoomEntry && (
-              <div className="invited-room-sub">
-                내 도전:{' '}
-                <strong>
-                  {myRoomEntry.attemptsUsed}
-                  {roomScoreboard.room.maxAttempts > 0
-                    ? `/${roomScoreboard.room.maxAttempts}회`
-                    : '회 (무제한)'}
-                </strong>{' '}
-                · 인정 점수 <strong>{myRoomEntry.countedScore.toLocaleString()}점</strong>
+
+            {battleError && <div className="battle-error-banner">{battleError}</div>}
+
+            {/* 셰프 별명 입력 + [등록] (초청 모드에서 유일하게 입력 가능) */}
+            <div className="lobby-inline-row">
+              <span className="lobby-inline-label">셰프</span>
+              <div className="nickname-row-box">
+                <input
+                  type="text"
+                  className="nickname-input"
+                  value={nickname}
+                  maxLength={16}
+                  placeholder="별명 입력 후 등록 (최대 16자)"
+                  aria-label="셰프 닉네임"
+                  onChange={(e) => onChangeNickname(e.target.value)}
+                  onBlur={(e) => onCommitNickname(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleRegisterClick();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className={`nick-register-btn${nickSavedFlash ? ' saved' : ''}`}
+                  onClick={handleRegisterClick}
+                  title="셰프 별명 등록"
+                >
+                  {nickSavedFlash ? '✓ 완료' : '등록'}
+                </button>
+              </div>
+            </div>
+
+            {/* 2:2 / 3:3 팀전일 때만 팀 선택 허용 */}
+            {isTeamMode && (
+              <div className="lobby-inline-row lobby-rule-row">
+                <span className="lobby-inline-label">팀</span>
+                <div className="lobby-pill-row lobby-grid-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'red')}
+                    className={`team-pick-pill red${(myRoomEntry?.team ?? config.team) === 'red' ? ' active' : ''}`}
+                    onClick={() => onChangeTeam('red')}
+                  >
+                    🔴 레드팀
+                    {roomScoreboard?.teams
+                      ? ` (${roomScoreboard.teams.red.count}/${roomScoreboard.teams.capacity})`
+                      : ''}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'blue')}
+                    className={`team-pick-pill blue${(myRoomEntry?.team ?? config.team) === 'blue' ? ' active' : ''}`}
+                    onClick={() => onChangeTeam('blue')}
+                  >
+                    🔵 블루팀
+                    {roomScoreboard?.teams
+                      ? ` (${roomScoreboard.teams.blue.count}/${roomScoreboard.teams.capacity})`
+                      : ''}
+                  </button>
+                </div>
               </div>
             )}
-          </div>
-        )}
+          </>
+        ) : (
+          <>
+            {battleError && <div className="battle-error-banner">{battleError}</div>}
 
-        {battleError && <div className="battle-error-banner">{battleError}</div>}
-
-        {/* 0. 셰프 닉네임 1줄 입력 + [등록] 버튼 */}
-        <div className="lobby-inline-row">
-          <span className="lobby-inline-label">셰프</span>
-          <div className="nickname-row-box">
-            <input
-              type="text"
-              className="nickname-input"
-              value={nickname}
-              maxLength={16}
-              placeholder="닉네임 입력 (최대 16자)"
-              aria-label="셰프 닉네임"
-              onChange={(e) => onChangeNickname(e.target.value)}
-              onBlur={(e) => onCommitNickname(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleRegisterClick();
-                  e.currentTarget.blur();
-                }
-              }}
-            />
-            <button
-              type="button"
-              className={`nick-register-btn${nickSavedFlash ? ' saved' : ''}`}
-              onClick={handleRegisterClick}
-              title="셰프 닉네임 등록"
-            >
-              {nickSavedFlash ? '✓ 완료' : '등록'}
-            </button>
-          </div>
-        </div>
-
-        {/* 1. 테마 + 선택사항 같은 줄 */}
-        <div className="lobby-inline-row">
-          <span className="lobby-inline-label">테마</span>
-          <div className="lobby-pill-row lobby-grid-4">
-            {THEME_LIST.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                disabled={lockedByRoom}
-                className={`lobby-pill${config.themeId === t.id ? ' active' : ''}${lockedByRoom && config.themeId !== t.id ? ' disabled' : ''}`}
-                onClick={() => onChangeTheme(t.id)}
-              >
-                <span className="pill-emoji">{t.icon}</span>
-                <span>{t.label}</span>
-              </button>
-            ))}
-            <button
-              type="button"
-              className="lobby-pill disabled"
-              disabled
-              title="추후 업데이트 예정"
-            >
-              <span className="pill-emoji">◐</span>
-              <span>자석</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 2. 식성 + 선택사항 같은 줄 */}
-        <div className="lobby-inline-group">
-          <div className="lobby-inline-row">
-            <span className="lobby-inline-label">식성</span>
-            <div className="lobby-pill-row lobby-grid-4">
-              {DIFFICULTY_LIST.map((d) => (
+            {/* 0. 셰프 닉네임 1줄 입력 + [등록] 버튼 */}
+            <div className="lobby-inline-row">
+              <span className="lobby-inline-label">셰프</span>
+              <div className="nickname-row-box">
+                <input
+                  type="text"
+                  className="nickname-input"
+                  value={nickname}
+                  maxLength={16}
+                  placeholder="닉네임 입력 (최대 16자)"
+                  aria-label="셰프 닉네임"
+                  onChange={(e) => onChangeNickname(e.target.value)}
+                  onBlur={(e) => onCommitNickname(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleRegisterClick();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
                 <button
-                  key={d.id}
                   type="button"
-                  disabled={lockedByRoom}
-                  className={`lobby-pill diff-${d.id}${config.difficultyId === d.id ? ' active' : ''}${lockedByRoom && config.difficultyId !== d.id ? ' disabled' : ''}`}
-                  onClick={() => onChangeDifficulty(d.id)}
+                  className={`nick-register-btn${nickSavedFlash ? ' saved' : ''}`}
+                  onClick={handleRegisterClick}
+                  title="셰프 닉네임 등록"
                 >
-                  <span className="pill-emoji">{d.icon}</span>
-                  <span>{d.label}</span>
+                  {nickSavedFlash ? '✓ 완료' : '등록'}
                 </button>
-              ))}
+              </div>
             </div>
-          </div>
-          <div className="lobby-inline-meta">{diff.description}</div>
-        </div>
 
-        {/* 3. 방식 + 선택사항 같은 줄 */}
-        <div className="lobby-inline-group">
-          <div className="lobby-inline-row">
-            <span className="lobby-inline-label">방식</span>
-            <div className="lobby-pill-row lobby-grid-2">
-              <button
-                type="button"
-                disabled={lockedByRoom}
-                className={`lobby-pill lobby-pill-mode${config.playMode === 'solo' ? ' active' : ''}${lockedByRoom ? ' disabled' : ''}`}
-                onClick={() => onChangePlayMode('solo')}
-              >
-                <span className="pill-emoji">🧘</span>
-                <span>혼자 연습</span>
-              </button>
-              <button
-                type="button"
-                disabled={lockedByRoom}
-                className={`lobby-pill lobby-pill-mode${config.playMode === 'battle' ? ' active battle' : ''}`}
-                onClick={() => onChangePlayMode('battle')}
-              >
-                <span className="pill-emoji">🏆</span>
-                <span>대결 게임</span>
-              </button>
+            {/* 1. 테마 + 선택사항 같은 줄 */}
+            <div className="lobby-inline-row">
+              <span className="lobby-inline-label">테마</span>
+              <div className="lobby-pill-row lobby-grid-4">
+                {THEME_LIST.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`lobby-pill${config.themeId === t.id ? ' active' : ''}`}
+                    onClick={() => onChangeTheme(t.id)}
+                  >
+                    <span className="pill-emoji">{t.icon}</span>
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="lobby-pill disabled"
+                  disabled
+                  title="추후 업데이트 예정"
+                >
+                  <span className="pill-emoji">◐</span>
+                  <span>자석</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          {config.playMode === 'battle' && (
-            <>
-              <div className="lobby-inline-row lobby-submode-inline">
-                <span className="lobby-inline-label lobby-sub-arrow">➔</span>
+            {/* 2. 식성 + 선택사항 같은 줄 */}
+            <div className="lobby-inline-group">
+              <div className="lobby-inline-row">
+                <span className="lobby-inline-label">식성</span>
                 <div className="lobby-pill-row lobby-grid-4">
-                  {BATTLE_SUB_MODES.map((sub) => (
+                  {DIFFICULTY_LIST.map((d) => (
                     <button
-                      key={sub.id}
+                      key={d.id}
                       type="button"
-                      disabled={lockedByRoom}
-                      className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}${lockedByRoom && config.battleSubMode !== sub.id ? ' disabled' : ''}`}
-                      onClick={() => onChangeBattleSubMode(sub.id)}
+                      className={`lobby-pill diff-${d.id}${config.difficultyId === d.id ? ' active' : ''}`}
+                      onClick={() => onChangeDifficulty(d.id)}
                     >
-                      {sub.icon} {SHORT_BATTLE_LABELS[sub.id]}
+                      <span className="pill-emoji">{d.icon}</span>
+                      <span>{d.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
+              <div className="lobby-inline-meta">{diff.description}</div>
+            </div>
 
-              {/* 팀전(2:2, 3:3) 팀 선택 */}
-              {isTeamMode && (
-                <div className="lobby-inline-row lobby-rule-row">
-                  <span className="lobby-inline-label">팀</span>
-                  <div className="lobby-pill-row lobby-grid-2">
-                    <button
-                      type="button"
-                      disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'red')}
-                      className={`team-pick-pill red${(myRoomEntry?.team ?? config.team) === 'red' ? ' active' : ''}`}
-                      onClick={() => onChangeTeam('red')}
-                    >
-                      🔴 레드팀
-                      {roomScoreboard?.teams
-                        ? ` (${roomScoreboard.teams.red.count}/${roomScoreboard.teams.capacity})`
-                        : ''}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'blue')}
-                      className={`team-pick-pill blue${(myRoomEntry?.team ?? config.team) === 'blue' ? ' active' : ''}`}
-                      onClick={() => onChangeTeam('blue')}
-                    >
-                      🔵 블루팀
-                      {roomScoreboard?.teams
-                        ? ` (${roomScoreboard.teams.blue.count}/${roomScoreboard.teams.capacity})`
-                        : ''}
-                    </button>
-                  </div>
+            {/* 3. 방식 + 선택사항 같은 줄 */}
+            <div className="lobby-inline-group">
+              <div className="lobby-inline-row">
+                <span className="lobby-inline-label">방식</span>
+                <div className="lobby-pill-row lobby-grid-2">
+                  <button
+                    type="button"
+                    className={`lobby-pill lobby-pill-mode${config.playMode === 'solo' ? ' active' : ''}`}
+                    onClick={() => onChangePlayMode('solo')}
+                  >
+                    <span className="pill-emoji">🧘</span>
+                    <span>혼자 연습</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-pill lobby-pill-mode${config.playMode === 'battle' ? ' active battle' : ''}`}
+                    onClick={() => onChangePlayMode('battle')}
+                  >
+                    <span className="pill-emoji">🏆</span>
+                    <span>대결 게임</span>
+                  </button>
                 </div>
-              )}
+              </div>
 
-              {/* 방장 공정 룰 설정 (횟수 / 집계 / 마감) */}
-              {!lockedByRoom && (
-                <div className="battle-rules-box">
-                  <div className="lobby-inline-row">
-                    <span className="lobby-inline-label rule-label">횟수</span>
-                    <div className="lobby-pill-row lobby-grid-3">
-                      {BATTLE_ATTEMPT_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          className={`rule-pill${config.battleRules.maxAttempts === opt.value ? ' active' : ''}`}
-                          onClick={() => onChangeMaxAttempts(opt.value)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="lobby-inline-row">
-                    <span className="lobby-inline-label rule-label">집계</span>
-                    <div className="lobby-pill-row lobby-grid-3">
-                      {BATTLE_SCORING_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          className={`rule-pill${config.battleRules.scoringMode === opt.value ? ' active' : ''}`}
-                          onClick={() => onChangeScoringMode(opt.value)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="lobby-inline-row">
-                    <span className="lobby-inline-label rule-label">마감</span>
+              {config.playMode === 'battle' && (
+                <>
+                  <div className="lobby-inline-row lobby-submode-inline">
+                    <span className="lobby-inline-label lobby-sub-arrow">➔</span>
                     <div className="lobby-pill-row lobby-grid-4">
-                      {BATTLE_DURATION_OPTIONS.map((opt) => (
+                      {BATTLE_SUB_MODES.map((sub) => (
                         <button
-                          key={opt.value}
+                          key={sub.id}
                           type="button"
-                          className={`rule-pill${config.battleRules.durationMinutes === opt.value ? ' active' : ''}`}
-                          onClick={() => onChangeDurationMinutes(opt.value)}
+                          className={`lobby-sub-pill${config.battleSubMode === sub.id ? ' active' : ''}`}
+                          onClick={() => onChangeBattleSubMode(sub.id)}
                         >
-                          {opt.label}
+                          {sub.icon} {SHORT_BATTLE_LABELS[sub.id]}
                         </button>
                       ))}
                     </div>
                   </div>
-                </div>
+
+                  {/* 팀전(2:2, 3:3) 팀 선택 */}
+                  {isTeamMode && (
+                    <div className="lobby-inline-row lobby-rule-row">
+                      <span className="lobby-inline-label">팀</span>
+                      <div className="lobby-pill-row lobby-grid-2">
+                        <button
+                          type="button"
+                          disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'red')}
+                          className={`team-pick-pill red${(myRoomEntry?.team ?? config.team) === 'red' ? ' active' : ''}`}
+                          onClick={() => onChangeTeam('red')}
+                        >
+                          🔴 레드팀
+                          {roomScoreboard?.teams
+                            ? ` (${roomScoreboard.teams.red.count}/${roomScoreboard.teams.capacity})`
+                            : ''}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(myRoomEntry?.team && myRoomEntry.team !== 'blue')}
+                          className={`team-pick-pill blue${(myRoomEntry?.team ?? config.team) === 'blue' ? ' active' : ''}`}
+                          onClick={() => onChangeTeam('blue')}
+                        >
+                          🔵 블루팀
+                          {roomScoreboard?.teams
+                            ? ` (${roomScoreboard.teams.blue.count}/${roomScoreboard.teams.capacity})`
+                            : ''}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 방장 공정 룰 설정 (횟수 / 집계 / 마감) */}
+                  <div className="battle-rules-box">
+                    <div className="lobby-inline-row">
+                      <span className="lobby-inline-label rule-label">횟수</span>
+                      <div className="lobby-pill-row lobby-grid-3">
+                        {BATTLE_ATTEMPT_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`rule-pill${config.battleRules.maxAttempts === opt.value ? ' active' : ''}`}
+                            onClick={() => onChangeMaxAttempts(opt.value)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="lobby-inline-row">
+                      <span className="lobby-inline-label rule-label">집계</span>
+                      <div className="lobby-pill-row lobby-grid-3">
+                        {BATTLE_SCORING_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`rule-pill${config.battleRules.scoringMode === opt.value ? ' active' : ''}`}
+                            onClick={() => onChangeScoringMode(opt.value)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="lobby-inline-row">
+                      <span className="lobby-inline-label rule-label">마감</span>
+                      <div className="lobby-pill-row lobby-grid-4">
+                        {BATTLE_DURATION_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`rule-pill${config.battleRules.durationMinutes === opt.value ? ' active' : ''}`}
+                            onClick={() => onChangeDurationMinutes(opt.value)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        )}
 
         {/* 4. 하단 카드: 레시피 도감 / 랭킹 / 내 기록 탭 */}
         <section className="recipe-book" aria-label="레시피 및 랭킹">
@@ -698,7 +802,7 @@ export function StartOverlay({
 
       {/* 하단 고정 대형 액션 버튼 */}
       <div className="start-footer">
-        <div className={`cta-row${config.playMode === 'battle' ? ' dual' : ''}`}>
+        <div className={`cta-row${!lockedByRoom && config.playMode === 'battle' ? ' dual' : ''}`}>
           <button
             type="button"
             className="btn-primary btn-cta-main"
@@ -709,9 +813,11 @@ export function StartOverlay({
               ? '🔒 대결 마감됨'
               : isAttemptsExhausted
                 ? '🚫 도전 횟수 소진'
-                : '🔥 요리 시작하기'}
+                : lockedByRoom
+                  ? '⚔️ 대결 바로 시작하기'
+                  : '🔥 요리 시작하기'}
           </button>
-          {config.playMode === 'battle' && (
+          {!lockedByRoom && config.playMode === 'battle' && (
             <button type="button" className="btn-kakao" onClick={onOpenInviteCard}>
               📩 카톡 초청장
             </button>
