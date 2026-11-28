@@ -75,18 +75,22 @@ export function RecipeBar({
         <div className="recipe-chips">
           {recipe.items.map((item) => {
             const done = item.current >= item.required;
+            const remain = Math.max(0, item.required - item.current);
             return (
               <span
                 key={item.colorId}
                 className={`recipe-chip${done ? ' done' : ' missing'}`}
                 style={{ borderColor: done ? '#00ff87' : item.fill }}
                 title={
-                  done ? `${item.name} 완료` : `${item.name} 부족 (${item.current}/${item.required})`
+                  done ? `${item.name} 완료` : `${item.name} ${remain}개 더 필요`
                 }
               >
-                <span className="recipe-dot" style={{ backgroundColor: item.fill }} />
-                <span>{item.name}</span>
-                <span className="recipe-count">
+                <span
+                  className={`recipe-dot${done ? '' : ' pulse-dot'}`}
+                  style={{ backgroundColor: item.fill, boxShadow: done ? 'none' : `0 0 8px ${item.fill}` }}
+                />
+                <span className="recipe-chip-name">{item.name}</span>
+                <span className={`recipe-count${done ? ' done' : ' missing'}`}>
                   {done ? '✓' : `${item.current}/${item.required}`}
                 </span>
               </span>

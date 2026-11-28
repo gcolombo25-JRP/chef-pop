@@ -369,44 +369,66 @@ body,
 .recipe-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
+  gap: 5px;
+  padding: 3.5px 10px;
   border-radius: 12px;
   font-size: 15.5px;
   font-weight: 900;
-  color: #f1f5f9;
+  color: #fff;
   background: rgba(255, 255, 255, 0.08);
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  border: 2px solid rgba(255, 255, 255, 0.28);
   white-space: nowrap;
-  transition: opacity 0.2s, background 0.2s, transform 0.2s;
+  transition: opacity 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-/* 아직 부족한 재료: 흐리고 점선 테두리로 표시해 남은 재료를 한눈에 구분 */
+/* 미수급(부족) 재료: 선명한 점선 네온 테두리 + 반짝이는 점 + 황금 카운트로 한눈에 쏙 */
 .recipe-chip.missing {
-  opacity: 0.48;
+  opacity: 1;
   border-style: dashed;
-  background: rgba(255, 255, 255, 0.03);
-  color: #cbd5e1;
+  background: linear-gradient(135deg, rgba(255, 212, 59, 0.14), rgba(15, 23, 48, 0.92));
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 212, 59, 0.2);
 }
 
-/* 이미 모은 재료: 선명하고 밝은 발광으로 완료 강조 */
+/* 이미 모은 재료: 깔끔한 녹색 완료 배지 */
 .recipe-chip.done {
-  opacity: 1;
+  opacity: 0.72;
   border-style: solid;
-  background: rgba(0, 230, 118, 0.24);
+  background: rgba(0, 230, 118, 0.18);
   color: #a8ffd0;
-  box-shadow: 0 0 10px rgba(0, 230, 118, 0.36);
+  box-shadow: none;
 }
 
 .recipe-dot {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
+.recipe-dot.pulse-dot {
+  animation: dotPulse 1.1s infinite alternate;
+}
+
+@keyframes dotPulse {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1.22);
+  }
+}
+
 .recipe-count {
   font-variant-numeric: tabular-nums;
+}
+
+.recipe-count.missing {
+  color: #ffe066;
+}
+
+.recipe-count.done {
+  color: #51cf66;
 }
 
 .lobby-mini-btn {

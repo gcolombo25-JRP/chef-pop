@@ -263,7 +263,7 @@ export function StartOverlay({
               type="button"
               className="intro-pill-btn"
               onClick={onOpenIntroCard}
-              title="새 카톡방 게임 소개 & 참여 유도 카드"
+              title="새 채팅방 게임 소개 & 참여 유도 카드"
             >
               📣 소개
             </button>
@@ -928,7 +928,7 @@ export function StartOverlay({
           </button>
           {!lockedByRoom && config.playMode === 'battle' && (
             <button type="button" className="btn-kakao" onClick={onOpenInviteCard}>
-              📩 카톡 초청장
+              📩 채팅방 초청장
             </button>
           )}
         </div>

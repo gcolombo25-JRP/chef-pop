@@ -209,7 +209,7 @@ export async function shareKakaoInvite(
   const title = `스냅팝 90 - ${theme.icon} ${theme.label} 대결 초청장`;
   const text = score
     ? `[스냅팝 90 도전장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n내 기록 ${score.toLocaleString()}점에 도전해 봐! (시드 #${seed})`
-    : `[스냅팝 90 카톡 초청장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n같은 보드에서 90초 요리 대결하자! (시드 #${seed})`;
+    : `[스냅팝 90 채팅방 초청장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n같은 보드에서 90초 요리 대결하자! (시드 #${seed})`;
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {

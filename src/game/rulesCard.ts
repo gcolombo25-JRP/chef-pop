@@ -26,7 +26,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
     tab: 'intro',
     badge: '✨ 설치 없이 1초 플레이 · 무료 웹게임',
     headline: '90초 요리 슈팅 「스냅팝 90」',
-    subline: '심심할 때 딱 90초! 우리 카톡방 최고 셰프는 누구?',
+    subline: '심심할 때 딱 90초! 우리 채팅방 최고 셰프는 누구?',
     accentFrom: '#ff2e93',
     accentTo: '#ffd43b',
     themeBadges: ['🍳 밥반찬 17종', '🍡 탕후루 16종', '⚡ 칵테일 19종'],
@@ -36,7 +36,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
         title: '앱 설치 NO · 회원가입 NO!',
         accent: '#00e5ff',
         lines: [
-          '카톡에서 링크만 누르면 다운로드 없이 1초 만에 바로 플레이!',
+          '채팅방에서 링크만 누르면 다운로드 없이 1초 만에 바로 플레이!',
           '닉네임만 적으면 내 기록·레시피 도감·전체 랭킹이 자동 저장돼요.',
         ],
       },
@@ -51,11 +51,11 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       },
       {
         icon: '🏆',
-        title: '카톡방 공정 대결 (개인전·팀전·협동전)',
+        title: '채팅방 공정 대결 (개인전·팀전·협동전)',
         accent: '#ff85c0',
         lines: [
           '초청장 1장으로 100% 똑같은 보드에서 개인전 · 2:2 · 3:3 · 협동전 승부!',
-          '10분 번개 대결부터 72시간 장기전까지 단톡방에서 편하게 겨뤄보세요.',
+          '10분 번개 대결부터 72시간 장기전까지 채팅방에서 편하게 겨뤄보세요.',
         ],
       },
     ],
@@ -66,7 +66,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       `📱 앱 설치 ❌ 회원가입 ❌ 링크 누르면 1초 만에 바로 시작!\n\n` +
       `🍳 밥반찬 · 🍡 탕후루 · ⚡ 칵테일\n` +
       `딱 90초 동안 재료를 팡팡 터뜨려 요리를 완성하는 초간단 꿀잼 게임이에요!\n\n` +
-      `🏆 우리 카톡방 1등은 누구?!\n` +
+      `🏆 우리 채팅방 1등은 누구?!\n` +
       `• 개인전 / 2:2 · 3:3 팀전 / 협동전 (100% 동일 보드 공정 승부)\n` +
       `• 닉네임만 입력하면 실시간 전체 랭킹 & 요리 장인 도전 👑\n\n` +
       `심심할 때 딱 90초만 한 판 해보세요! 👇\n` +
@@ -130,8 +130,8 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
   battle: {
     tab: 'battle',
     badge: '⚔️ 게임 규칙 설명서 ②',
-    headline: '카톡 공정 대결 · 개인·팀·협동 룰',
-    subline: '동일 보드 + 리셋 차단으로 단톡방에서 공정하게 승부하세요!',
+    headline: '채팅방 공정 대결 · 개인·팀·협동 룰',
+    subline: '동일 보드 + 리셋 차단으로 채팅방에서 공정하게 승부하세요!',
     accentFrom: '#fee500',
     accentTo: '#ff6b35',
     sections: [
@@ -140,7 +140,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
         title: '동일 보드 & 새로고침 꼼수 차단',
         accent: '#fee500',
         lines: [
-          '카톡 초청장 1장 = 고유 대결방 & 100% 동일한 보드·공·레시피 순서!',
+          '초청장 1장 = 고유 대결방 & 100% 동일한 보드·공·레시피 순서!',
           '요리 시작 시점에 도전 1회가 선차감되어 중도 새로고침 리셋이 불가해요.',
         ],
       },
@@ -172,10 +172,10 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
         ],
       },
     ],
-    footerTip: '📩 로비에서 [🏆 대결 게임] 선택 → [📩 카톡 초청장]으로 바로 초대하세요!',
-    ctaLabel: '⚔️ 지금 바로 카톡방 공정 대결 시작!',
+    footerTip: '📩 로비에서 [🏆 대결 게임] 선택 → [📩 채팅방 초청장]으로 바로 초대하세요!',
+    ctaLabel: '⚔️ 지금 바로 채팅방 공정 대결 시작!',
     shareText:
-      `[⚔️ 스냅팝 90 카톡 공정 대결 룰]\n` +
+      `[⚔️ 스냅팝 90 채팅방 공정 대결 룰]\n` +
       `🎲 초청장 1장 = 100% 동일 보드 · 시작 시 횟수 선차감(리셋 차단)\n` +
       `⚖️ 방장 설정: 횟수(1회/3회/무제한) · 집계(최고/평균/마지막) · 마감(10분~72시간)\n` +
       `🏆 개인전(점수순) · 팀전 2:2/3:3(팀 평균 점수) · 협동전(합산 요리 장인 등급)\n` +

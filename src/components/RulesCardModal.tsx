@@ -22,16 +22,16 @@ export function RulesCardModal({ initialTab = 'basic', onClose }: RulesCardModal
     if (res === 'shared-image') {
       setStatusMsg(
         isIntro
-          ? '💛 카톡방 게임 소개 카드 이미지로 공유했습니다!'
+          ? '💛 채팅방 게임 소개 카드 이미지로 공유했습니다!'
           : '💛 규칙 설명서 카드 이미지로 공유했습니다!',
       );
     } else if (res === 'shared-text') {
-      setStatusMsg('💛 카톡/공유 시트로 전송했습니다!');
+      setStatusMsg('💛 채팅방/공유 시트로 전송했습니다!');
     } else if (res === 'copied') {
       setStatusMsg(
         isIntro
-          ? '📋 게임 소개 문구와 링크를 복사했어요! 새 카톡방에 바로 붙여넣기 하세요.'
-          : '📋 규칙 안내 문구를 복사했어요! 카톡방에 붙여넣기 하세요.',
+          ? '📋 게임 소개 문구와 링크를 복사했어요! 새 채팅방에 바로 붙여넣기 하세요.'
+          : '📋 규칙 안내 문구를 복사했어요! 채팅방에 붙여넣기 하세요.',
       );
     }
   };
@@ -41,8 +41,8 @@ export function RulesCardModal({ initialTab = 'basic', onClose }: RulesCardModal
     setStatusMsg(
       ok
         ? isIntro
-          ? '🖼️ 홍보 카드 이미지를 저장했어요! 새 카톡방에 사진으로 보내보세요.'
-          : '🖼️ 규칙 카드 이미지를 저장했어요! 카톡에 사진으로 보내보세요.'
+          ? '🖼️ 홍보 카드 이미지를 저장했어요! 새 채팅방에 사진으로 보내보세요.'
+          : '🖼️ 규칙 카드 이미지를 저장했어요! 채팅방에 사진으로 보내보세요.'
         : '저장 실패',
     );
   };
@@ -52,8 +52,8 @@ export function RulesCardModal({ initialTab = 'basic', onClose }: RulesCardModal
       await navigator.clipboard.writeText(spec.shareText);
       setStatusMsg(
         isIntro
-          ? '📋 게임 소개글+링크를 복사했어요! 카톡방에 붙여넣기 하면 미리보기 카드도 함께 뜹니다.'
-          : '📋 규칙 요약 문구를 복사했어요! 카톡방에 붙여넣기 하세요.',
+          ? '📋 게임 소개글+링크를 복사했어요! 채팅방에 붙여넣기 하면 미리보기 카드도 함께 뜹니다.'
+          : '📋 규칙 요약 문구를 복사했어요! 채팅방에 붙여넣기 하세요.',
       );
     } catch {
       setStatusMsg('복사 권한이 없어 공유 버튼을 이용해 주세요.');
@@ -65,7 +65,7 @@ export function RulesCardModal({ initialTab = 'basic', onClose }: RulesCardModal
       <div className="kakao-modal-sheet rules-modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="kakao-modal-top">
           <span className="kakao-modal-title">
-            {isIntro ? '📣 카톡방 게임 소개 · 유도 카드' : '📖 게임 규칙 설명서 카드'}
+            {isIntro ? '📣 채팅방 게임 소개 · 유도 카드' : '📖 게임 규칙 설명서 카드'}
           </span>
           <button
             type="button"
@@ -171,7 +171,7 @@ export function RulesCardModal({ initialTab = 'basic', onClose }: RulesCardModal
 
         <div className="kakao-modal-actions rules-modal-actions">
           <button type="button" className="btn-kakao btn-kakao-full rules-btn-main" onClick={handleShare}>
-            {isIntro ? '💛 새 카톡방에 소개 카드 보내기' : '💛 카톡으로 규칙 카드 보내기'}
+            {isIntro ? '💛 새 채팅방에 소개 카드 보내기' : '💛 채팅방으로 규칙 카드 보내기'}
           </button>
           <div className="cta-row dual">
             <button type="button" className="btn-secondary rules-btn-sub" onClick={handleDownload}>

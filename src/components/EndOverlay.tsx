@@ -246,14 +246,14 @@ export function EndOverlay({
             </button>
           </div>
 
-          {/* 카드형 카톡 도전장 / 카톡 실력 자랑 */}
+          {/* 카드형 채팅방 도전장 / 실력 자랑 */}
           <div className="cta-row dual">
             <button
               type="button"
               className="btn-kakao-challenge"
               onClick={() => onOpenCard('challenge')}
             >
-              ⚔️ 카톡 도전장
+              ⚔️ 채팅방 도전장
             </button>
             <button type="button" className="btn-kakao" onClick={() => onOpenCard('brag')}>
               👑 실력 자랑

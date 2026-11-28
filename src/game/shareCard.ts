@@ -67,14 +67,14 @@ export function getCardMeta(data: KakaoCardData): {
 
   if (data.kind === 'invite') {
     return {
-      headerTag: '📩 카톡 대결 초청장',
+      headerTag: '📩 채팅방 대결 초청장',
       headline: `${theme.icon} ${theme.label} 한 판 붙자!`,
       subline: `${diff.icon} ${diff.label} · ${modeText} · 시드 #${data.seed}`,
       rulesLine,
       accentFrom: '#fee500',
       accentTo: '#ff922b',
       shareText:
-        `[📩 스냅팝 90 카톡 초청장]\n` +
+        `[📩 스냅팝 90 채팅방 초청장]\n` +
         `🍳 테마: ${theme.icon} ${theme.label} | 식성: ${diff.icon} ${diff.label}\n` +
         `🏆 방식: ${modeText}${data.roomCode ? ` (방 #${data.roomCode})` : ''}\n` +
         `⚖️ 공정 룰: ${rulesLine}\n` +
@@ -86,14 +86,14 @@ export function getCardMeta(data: KakaoCardData): {
   if (data.kind === 'challenge') {
     const pts = (data.score ?? 0).toLocaleString();
     return {
-      headerTag: '⚔️ 카톡 90초 도전장',
+      headerTag: '⚔️ 채팅방 90초 도전장',
       headline: `내 기록 ${pts}점 깨볼래?!`,
       subline: `${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · 시드 #${data.seed}`,
       rulesLine,
       accentFrom: '#ff3b5c',
       accentTo: '#ff8a00',
       shareText:
-        `[⚔️ 스냅팝 90 카톡 도전장]\n` +
+        `[⚔️ 스냅팝 90 채팅방 도전장]\n` +
         `🔥 내 기록: ${pts}점 (${theme.icon} ${theme.label} · ${diff.icon} ${diff.label})\n` +
         `🍲 완성 요리 ${data.stats?.recipesCompleted ?? 0}개 · 최대 ${data.stats?.maxCombo ?? 0}콤보!\n` +
         `⚖️ 공정 룰: ${rulesLine}\n` +
@@ -105,7 +105,7 @@ export function getCardMeta(data: KakaoCardData): {
   const pts = (data.score ?? 0).toLocaleString();
   const rank = getChefRank(data.score ?? 0);
   return {
-    headerTag: '👑 카톡 실력 자랑 카드',
+    headerTag: '👑 실력 자랑 카드',
     headline: `${rank.badge} ${rank.title}`,
     subline: `${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${pts}점 달성!`,
     rulesLine,

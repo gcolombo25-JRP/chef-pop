@@ -34,21 +34,21 @@ export function KakaoCardModal({
     if (res === 'shared-image') {
       setStatusMsg('💛 카드 이미지와 함께 공유했습니다!');
     } else if (res === 'shared-text') {
-      setStatusMsg('💛 카톡/공유 시트로 전송했습니다!');
+      setStatusMsg('💛 채팅방/공유 시트로 전송했습니다!');
     } else if (res === 'copied') {
-      setStatusMsg('📋 카드 문구와 링크를 복사했어요! 카톡방에 붙여넣기 하세요.');
+      setStatusMsg('📋 카드 문구와 링크를 복사했어요! 채팅방에 붙여넣기 하세요.');
     }
   };
 
   const handleDownload = async () => {
     const ok = await downloadKakaoCardImage(data);
-    setStatusMsg(ok ? '🖼️ 카드 이미지를 저장했어요! 카톡에 사진으로 보내보세요.' : '저장 실패');
+    setStatusMsg(ok ? '🖼️ 카드 이미지를 저장했어요! 채팅방에 사진으로 보내보세요.' : '저장 실패');
   };
 
   const handleCopyText = async () => {
     try {
       await navigator.clipboard.writeText(meta.shareText);
-      setStatusMsg('📋 문구와 링크를 복사했어요! 카톡방에 붙여넣기 하세요.');
+      setStatusMsg('📋 문구와 링크를 복사했어요! 채팅방에 붙여넣기 하세요.');
     } catch {
       setStatusMsg('복사 권한이 없어 공유 버튼을 이용해 주세요.');
     }
@@ -58,7 +58,7 @@ export function KakaoCardModal({
     <div className="kakao-modal-backdrop" onClick={onClose}>
       <div className="kakao-modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="kakao-modal-top">
-          <span className="kakao-modal-title">💬 카톡 공유 카드</span>
+          <span className="kakao-modal-title">💬 채팅방 공유 카드</span>
           <button
             type="button"
             className="kakao-close-btn"
@@ -179,7 +179,7 @@ export function KakaoCardModal({
 
         <div className="kakao-modal-actions">
           <button type="button" className="btn-kakao btn-kakao-full" onClick={handleShare}>
-            💛 카톡으로 카드 보내기
+            💛 채팅방으로 카드 보내기
           </button>
           <div className="cta-row dual">
             <button type="button" className="btn-secondary" onClick={handleDownload}>
