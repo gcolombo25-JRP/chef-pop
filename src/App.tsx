@@ -403,8 +403,20 @@ export function App() {
         if (attempt.maxAttempts > 0) {
           showToast(`⚔️ ${attempt.attemptNo}/${attempt.maxAttempts}번째 공식 도전 시작!`);
         }
+
+        // 도전장 목표 점수 또는 대결방 현재 1위 점수를 인게임 목표 점수로 반영
+        const roomTopScore =
+          roomScoreboard && roomScoreboard.players.length > 0
+            ? Math.max(...roomScoreboard.players.map((p) => p.countedScore))
+            : 0;
+        const effectiveTarget =
+          prepared.challengeTarget ?? (roomTopScore > 0 ? roomTopScore : undefined);
+
         void enterFullscreen();
-        engine.startGame(prepared);
+        engine.startGame({
+          ...prepared,
+          challengeTarget: effectiveTarget,
+        });
         return;
       }
 
@@ -412,7 +424,7 @@ export function App() {
       void enterFullscreen();
       engine.startGame(targetConfig);
     },
-    [engine, ensureBattleRoom, nicknameInput, playerProfile, showToast],
+    [engine, ensureBattleRoom, nicknameInput, playerProfile, roomScoreboard, showToast],
   );
 
   const handleStart = useCallback(() => {

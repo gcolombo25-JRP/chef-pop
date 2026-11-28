@@ -85,6 +85,19 @@ function formatShortDate(iso: string): string {
   return `${m}/${day} ${hh}:${mm}`;
 }
 
+function formatRemainingTime(expiresAt: string, nowMs: number): string {
+  const diffMs = new Date(expiresAt).getTime() - nowMs;
+  if (diffMs <= 0) return '마감됨';
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (days > 0) return `${days}일 ${hours}시간 남음`;
+  if (hours > 0) return `${hours}시간 ${mins}분 남음`;
+  return `${mins}분 ${String(secs).padStart(2, '0')}초 남음`;
+}
+
 export function StartOverlay({
   config,
   isInvited,
@@ -125,6 +138,7 @@ export function StartOverlay({
   const [recipeCounts, setRecipeCounts] = useState<Record<string, number>>({});
   const [loadingTab, setLoadingTab] = useState(false);
   const [nickSavedFlash, setNickSavedFlash] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const handleRegisterClick = () => {
     onCommitNickname(nickname);
@@ -136,13 +150,31 @@ export function StartOverlay({
   const lockedByRoom = Boolean(isInvited);
   const isTeamMode = config.playMode === 'battle' && (config.battleSubMode === '2v2' || config.battleSubMode === '3v3');
   const subMeta = BATTLE_SUB_MODES.find((s) => s.id === config.battleSubMode);
-  const isRoomExpired = Boolean(roomScoreboard?.room.isExpired);
-  const isAttemptsExhausted = Boolean(
+  const maxAttempts = roomScoreboard?.room.maxAttempts ?? config.battleRules.maxAttempts;
+  const attemptsUsed = myRoomEntry?.attemptsUsed ?? 0;
+  const remainingAttempts = maxAttempts > 0 ? Math.max(0, maxAttempts - attemptsUsed) : null;
+  const isRoomExpired = Boolean(
     roomScoreboard &&
-      roomScoreboard.room.maxAttempts > 0 &&
-      (myRoomEntry?.attemptsUsed ?? 0) >= roomScoreboard.room.maxAttempts,
+      (roomScoreboard.room.isExpired || new Date(roomScoreboard.room.expiresAt).getTime() <= nowMs),
+  );
+  const isAttemptsExhausted = Boolean(
+    lockedByRoom && maxAttempts > 0 && attemptsUsed >= maxAttempts,
   );
   const startDisabled = lockedByRoom && (isRoomExpired || isAttemptsExhausted);
+
+  const roomTopScore =
+    roomScoreboard && roomScoreboard.players.length > 0
+      ? Math.max(...roomScoreboard.players.map((p) => p.countedScore))
+      : 0;
+  const goalScore = config.challengeTarget ?? (roomTopScore > 0 ? roomTopScore : undefined);
+  const myCurrentScore = myRoomEntry?.countedScore ?? 0;
+  const remainingToGoal = goalScore !== undefined ? Math.max(0, goalScore - myCurrentScore) : null;
+
+  useEffect(() => {
+    if (!lockedByRoom || !roomScoreboard || isRoomExpired) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [lockedByRoom, roomScoreboard, isRoomExpired]);
 
   useEffect(() => {
     let cancelled = false;
@@ -286,23 +318,52 @@ export function StartOverlay({
                 ⚖️ 공정 룰: <strong>{formatRulesSummary(config.battleRules)}</strong>
               </div>
 
-              {config.challengeTarget && (
-                <div className="invited-lock-sub">
-                  🎯 도전 목표 점수: <strong>{config.challengeTarget.toLocaleString()}점</strong>
+              {/* 현재 대결 상황 (남은 횟수 / 남은 점수 / 남은 시간) */}
+              <div className="invited-status-grid">
+                <div className={`invited-status-box${isAttemptsExhausted ? ' danger' : ''}`}>
+                  <span className="invited-lock-k">남은 도전 횟수</span>
+                  <span className="invited-status-val">
+                    {remainingAttempts === null
+                      ? '∞ 무제한'
+                      : remainingAttempts === 0
+                        ? `0 / ${maxAttempts}회 (제한)`
+                        : `${remainingAttempts} / ${maxAttempts}회`}
+                  </span>
                 </div>
-              )}
 
-              {roomScoreboard && (
-                <div className="invited-lock-sub">
-                  내 도전:{' '}
-                  <strong>
-                    {myRoomEntry?.attemptsUsed ?? 0}
-                    {roomScoreboard.room.maxAttempts > 0
-                      ? `/${roomScoreboard.room.maxAttempts}회`
-                      : '회 (무제한)'}
-                  </strong>{' '}
-                  · 현재 인정 점수{' '}
-                  <strong>{(myRoomEntry?.countedScore ?? 0).toLocaleString()}점</strong>
+                <div className={`invited-status-box${isRoomExpired ? ' danger' : ''}`}>
+                  <span className="invited-lock-k">대결 남은 시간</span>
+                  <span className="invited-status-val">
+                    {roomScoreboard
+                      ? isRoomExpired
+                        ? '🔒 마감됨'
+                        : `⏱ ${formatRemainingTime(roomScoreboard.room.expiresAt, nowMs)}`
+                      : formatRulesSummary({ ...config.battleRules }).split(' · ')[2]}
+                  </span>
+                </div>
+
+                {goalScore !== undefined && (
+                  <div className="invited-status-box invited-status-wide">
+                    <span className="invited-lock-k">
+                      🎯 {config.challengeTarget ? '도전장 목표 점수' : '현재 방 1위 점수'}
+                    </span>
+                    <span className="invited-status-val">
+                      {goalScore.toLocaleString()}점{' '}
+                      {remainingToGoal === 0 && myCurrentScore > 0 ? (
+                        <span className="goal-cleared-tag">🎉 달성!</span>
+                      ) : remainingToGoal !== null ? (
+                        <span className="goal-rem-tag">
+                          (남은 점수 +{remainingToGoal.toLocaleString()}점)
+                        </span>
+                      ) : null}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {isAttemptsExhausted && (
+                <div className="invited-limit-warn">
+                  🚫 허용된 도전 횟수({maxAttempts}회)를 모두 사용해 추가 도전이 제한됩니다.
                 </div>
               )}
             </div>

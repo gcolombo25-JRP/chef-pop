@@ -2283,6 +2283,176 @@ body,
   font-size: 19px;
 }
 
+.end-reason-badge {
+  font-size: 16.5px;
+  padding: 6px 16px;
+}
+
+.end-heading-lg {
+  font-size: 28px;
+}
+
+.result-score-xl {
+  font-size: 56px;
+  line-height: 1.05;
+  text-shadow: 0 4px 18px rgba(255, 215, 0, 0.35);
+}
+
+.new-record-lg {
+  font-size: 17.5px;
+  margin-bottom: 12px;
+}
+
+.end-detail-card {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+.end-detail-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffd43b;
+  margin-bottom: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.end-detail-sub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.end-recipe-empty {
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.end-recipe-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.end-recipe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 12px;
+  background: rgba(0, 230, 118, 0.14);
+  border: 1px solid rgba(0, 230, 118, 0.38);
+  color: #e2ffe9;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.end-recipe-cnt {
+  color: #ffd43b;
+}
+
+.end-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.end-breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.end-bd-val {
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.end-breakdown-total {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+}
+
+.target-rem-badge {
+  color: #ffe066;
+  font-weight: 900;
+}
+
+.target-rem-badge.cleared {
+  color: #51cf66;
+}
+
+.invited-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.invited-status-box {
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  border-radius: 10px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.invited-status-box.danger {
+  background: rgba(255, 59, 92, 0.14);
+  border-color: rgba(255, 59, 92, 0.5);
+}
+
+.invited-status-wide {
+  grid-column: 1 / -1;
+}
+
+.invited-status-val {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.goal-cleared-tag {
+  color: #51cf66;
+}
+
+.goal-rem-tag {
+  color: #ffe066;
+  font-size: 13px;
+}
+
+.invited-limit-warn {
+  background: rgba(255, 59, 92, 0.18);
+  border: 1px solid rgba(255, 59, 92, 0.5);
+  border-radius: 9px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffd0d8;
+}
+
 .end-meta-pills {
   display: flex;
   align-items: center;

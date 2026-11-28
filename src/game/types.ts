@@ -230,12 +230,21 @@ export interface GameStats {
   recipesCompleted: number;
 }
 
+export interface ScoreBreakdown {
+  pop: number;
+  combo: number;
+  drop: number;
+  recipe: number;
+  bonus: number;
+}
+
 export interface EndSummary {
   reason: string;
   finalScore: number;
   bestScore: number;
   isNewRecord: boolean;
   stats: GameStats;
+  scoreBreakdown: ScoreBreakdown;
   themeId: ThemeId;
   difficultyId: DifficultyId;
   playMode: PlayMode;

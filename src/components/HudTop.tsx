@@ -34,6 +34,9 @@ export function HudTop({
   onToggleBgm,
   onToggleSfx,
 }: HudTopProps) {
+  const remainingTarget = Math.max(0, targetScore - score);
+  const targetCleared = score > 0 && remainingTarget === 0;
+
   return (
     <header className="hud-top">
       <div className="hud-box">
@@ -76,7 +79,12 @@ export function HudTop({
       </div>
 
       <div className="hud-box hud-box-right">
-        <span className="hud-label">🎯 목표 {targetScore.toLocaleString()}</span>
+        <span className="hud-label">
+          🎯 목표 {targetScore.toLocaleString()}
+          <span className={`target-rem-badge${targetCleared ? ' cleared' : ''}`}>
+            {targetCleared ? ' 🔥달성!' : ` (-${remainingTarget.toLocaleString()})`}
+          </span>
+        </span>
         <span className="hud-val hud-val-best">{bestScore.toLocaleString()}</span>
       </div>
     </header>

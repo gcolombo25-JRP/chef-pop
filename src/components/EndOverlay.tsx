@@ -42,13 +42,40 @@ export function EndOverlay({
   const sub = BATTLE_SUB_MODES.find((s) => s.id === summary.battleSubMode);
 
   const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
+  const maxAttempts = roomScoreboard?.room.maxAttempts ?? 0;
+  const remainingAttempts =
+    maxAttempts > 0 ? Math.max(0, maxAttempts - (myRoomEntry?.attemptsUsed ?? 0)) : null;
   const isRoomClosed = Boolean(roomScoreboard?.room.isExpired);
   const isAttemptsExhausted = Boolean(
-    roomScoreboard &&
-      roomScoreboard.room.maxAttempts > 0 &&
-      (myRoomEntry?.attemptsUsed ?? 0) >= roomScoreboard.room.maxAttempts,
+    roomScoreboard && maxAttempts > 0 && (myRoomEntry?.attemptsUsed ?? 0) >= maxAttempts,
   );
   const canRetry = !isRoomClosed && !isAttemptsExhausted;
+
+  // 이번 판 성공한 레시피별 완성 횟수 집계
+  const completedRecipeEntries = (() => {
+    const counts = new Map<string, number>();
+    for (const id of summary.completedRecipeIds) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).map(([id, count]) => {
+      const def = theme.recipes.find((r) => r.id === id);
+      return {
+        id,
+        icon: def?.icon ?? theme.vesselIcon,
+        name: def?.name ?? id,
+        count,
+      };
+    });
+  })();
+
+  const bd = summary.scoreBreakdown;
+  const breakdownRows = [
+    { label: '💥 재료 팝 (폭탄·레이저 포함)', value: bd.pop },
+    { label: '🔥 콤보 보너스', value: bd.combo },
+    { label: `${theme.vesselIcon} ${theme.vesselLabel} 낙하 투입`, value: bd.drop },
+    { label: '✨ 레시피 완성 (+50% 보너스)', value: bd.recipe },
+    ...(bd.bonus > 0 ? [{ label: '🏆 올클리어 보너스', value: bd.bonus }] : []),
+  ];
 
   const renderSyncBadge = () => {
     if (syncStatus === 'saving') {
@@ -87,7 +114,8 @@ export function EndOverlay({
   return (
     <div className="overlay">
       <div className="overlay-inner">
-        <div className="title-badge">{summary.reason}</div>
+        {/* 상단 결과 영역 (더 크고 선명하게) */}
+        <div className="title-badge end-reason-badge">{summary.reason}</div>
         <div className="end-meta-pills">
           <span>
             {theme.icon} {theme.label}
@@ -105,25 +133,62 @@ export function EndOverlay({
             </>
           )}
         </div>
-        <h2 className="end-heading">최종 점수</h2>
-        <div className="result-score">{summary.finalScore.toLocaleString()}</div>
-        <div className="new-record">
+        <h2 className="end-heading end-heading-lg">최종 점수</h2>
+        <div className="result-score result-score-xl">{summary.finalScore.toLocaleString()}점</div>
+        <div className="new-record new-record-lg">
           {summary.isNewRecord
             ? '🎉 NEW BEST! 최고 기록을 경신했습니다!'
-            : `최고 기록: ${summary.bestScore.toLocaleString()}점`}
+            : `🏆 최고 기록: ${summary.bestScore.toLocaleString()}점`}
         </div>
 
         {renderSyncBadge()}
 
-        <div className="rule-card rule-card-center">
-          완성한 요리: <strong>{theme.vesselIcon} {summary.stats.recipesCompleted}개</strong>{' '}
-          &nbsp;|&nbsp; 최대 콤보: <strong>{summary.stats.maxCombo} COMBO</strong>
-          <br />
-          터뜨린 재료: <strong>{summary.stats.popped}개</strong> &nbsp;|&nbsp; 낙하 투입:{' '}
-          <strong>{summary.stats.dropped}개</strong>
+        {/* 성공한 레시피 목록 */}
+        <div className="end-detail-card">
+          <div className="end-detail-title">
+            {theme.vesselIcon} 성공한 레시피 ({summary.stats.recipesCompleted}개 완성)
+          </div>
+          {completedRecipeEntries.length === 0 ? (
+            <div className="end-recipe-empty">
+              아직 완성한 레시피가 없습니다. 다음 판엔 상단 재료를 먼저 노려보세요!
+            </div>
+          ) : (
+            <div className="end-recipe-chips">
+              {completedRecipeEntries.map((item) => (
+                <span key={item.id} className="end-recipe-chip">
+                  <span>{item.icon}</span>
+                  <span>{item.name}</span>
+                  {item.count > 1 && <span className="end-recipe-cnt">×{item.count}</span>}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* 공정 대결방 스코어보드 (개인전 / 팀전 / 협동전) */}
+        {/* 득점 명세 */}
+        <div className="end-detail-card">
+          <div className="end-detail-title">
+            📊 득점 명세{' '}
+            <span className="end-detail-sub">
+              (최대 {summary.stats.maxCombo}콤보 · 팝 {summary.stats.popped}개 · 낙하{' '}
+              {summary.stats.dropped}개)
+            </span>
+          </div>
+          <div className="end-breakdown-list">
+            {breakdownRows.map((row) => (
+              <div key={row.label} className="end-breakdown-row">
+                <span className="end-bd-label">{row.label}</span>
+                <span className="end-bd-val">+{row.value.toLocaleString()}점</span>
+              </div>
+            ))}
+            <div className="end-breakdown-total">
+              <span>합계 (식성 {diff.scoreMultiplier}배·피버 2배 반영)</span>
+              <span>{summary.finalScore.toLocaleString()}점</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 공정 대결방 스코어보드 */}
         {roomScoreboard ? (
           <div className="end-board-wrap">
             <BattleScoreboard scoreboard={roomScoreboard} playerId={playerId} compact />
@@ -171,8 +236,10 @@ export function EndOverlay({
               {isRoomClosed
                 ? '🔒 대결 마감됨'
                 : isAttemptsExhausted
-                  ? '🚫 도전 완료'
-                  : '🔥 다시 도전하기'}
+                  ? '🚫 남은 횟수 0회 (완료)'
+                  : remainingAttempts !== null
+                    ? `🔥 다시 도전 (남은 ${remainingAttempts}회)`
+                    : '🔥 다시 도전하기'}
             </button>
             <button type="button" className="btn-exit" onClick={onExit}>
               🚪 종 료

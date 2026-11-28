@@ -65,6 +65,7 @@ import type {
   RecipeDef,
   RecipeSnapshot,
   RenderScene,
+  ScoreBreakdown,
   ScorePopup,
   ServingTray,
   SteamPuff,
@@ -138,6 +139,7 @@ export class ChefPopEngine {
   private popups: ScorePopup[] = [];
   private servingTrays: ServingTray[] = [];
   private stats: GameStats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+  private scoreBreakdown: ScoreBreakdown = { pop: 0, combo: 0, drop: 0, recipe: 0, bonus: 0 };
   private completedRecipeIds: string[] = [];
   private playedElapsedSec = 0;
   private endSummary: EndSummary | null = null;
@@ -446,6 +448,7 @@ export class ChefPopEngine {
     this.highlightedCells = new Set();
     this.loadPulse = 0;
     this.stats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+    this.scoreBreakdown = { pop: 0, combo: 0, drop: 0, recipe: 0, bonus: 0 };
     this.completedRecipeIds = [];
     this.playedElapsedSec = 0;
     this.endSummary = null;
@@ -496,6 +499,7 @@ export class ChefPopEngine {
       bestScore: this.bestScore,
       isNewRecord,
       stats: { ...this.stats },
+      scoreBreakdown: { ...this.scoreBreakdown },
       themeId: this.themeId,
       difficultyId: this.difficultyId,
       playMode: this.playMode,
@@ -604,11 +608,19 @@ export class ChefPopEngine {
     this.refreshHighlightedCells(false);
   }
 
-  private addScore(pts: number, x: number, y: number, label = '', scoreScale = 1): void {
+  private addScore(
+    pts: number,
+    x: number,
+    y: number,
+    label = '',
+    scoreScale = 1,
+    category: keyof ScoreBreakdown = 'pop',
+  ): void {
     const feverMult = this.feverTimer > 0 ? 2 : 1;
     const diffMult = this.getDifficulty().scoreMultiplier;
     const finalPts = Math.round(pts * feverMult * diffMult * scoreScale);
     this.score += finalPts;
+    this.scoreBreakdown[category] += finalPts;
     this.popups.push({
       x,
       y,
@@ -741,6 +753,7 @@ export class ChefPopEngine {
         this.potRimY - 28,
         `${completed.icon} ${completed.name} +50%!`,
         1,
+        'recipe',
       );
 
       // 완성된 요리를 하단 트레이에 담아 화면 위로 서빙하며 떠오르게 연출
@@ -885,7 +898,7 @@ export class ChefPopEngine {
       }
       const icon = this.getTheme().vesselIcon;
       const dropLabel = scoreScale < 1 ? `${icon} 낙하 ${dropCount}개(60%)` : `${icon} 낙하 ${dropCount}개!`;
-      this.addScore(dropCount * 250, sumX / dropCount, sumY / dropCount, dropLabel, scoreScale);
+      this.addScore(dropCount * 250, sumX / dropCount, sumY / dropCount, dropLabel, scoreScale, 'drop');
       if (dropCount >= MASS_DROP_BONUS_THRESHOLD) {
         this.timeLeft += MASS_DROP_TIME_BONUS_SEC;
         this.callbacks.onToast(`⏳ 대량 투입! +${MASS_DROP_TIME_BONUS_SEC}초 보너스!`);
@@ -903,7 +916,7 @@ export class ChefPopEngine {
     }
     if (!anyLeft) {
       this.sfx.allClear();
-      this.addScore(3000, CANVAS_WIDTH / 2, this.canvasHeight / 2, '✨ ALL CLEAR!');
+      this.addScore(3000, CANVAS_WIDTH / 2, this.canvasHeight / 2, '✨ ALL CLEAR!', 1, 'bonus');
       this.ceilingY = 0;
       this.fillRowsClustered(ALL_CLEAR_RESPAWN_ROWS);
     }
@@ -1007,7 +1020,7 @@ export class ChefPopEngine {
         this.stats.maxCombo = this.combo;
       }
       if (this.combo >= 2) {
-        this.addScore(this.combo * 50, x, y - 22, `${this.combo}콤보`, shotScoreScale);
+        this.addScore(this.combo * 50, x, y - 22, `${this.combo}콤보`, shotScoreScale, 'combo');
       }
       if (this.combo === FEVER_COMBO_TRIGGER && this.feverTimer <= 0) {
         this.feverTimer = FEVER_DURATION_SEC;
@@ -1190,7 +1203,7 @@ export class ChefPopEngine {
                 if (laserName) {
                   this.sfx.speakIngredient(laserName, true);
                 }
-                this.addScore(150, p.x, p.y, isHintCell ? '⚡💡60%' : '⚡', scale);
+                this.addScore(150, p.x, p.y, isHintCell ? '⚡💡60%' : '⚡', scale, 'pop');
                 this.sfx.laser();
                 laserHitAny = true;
               }
