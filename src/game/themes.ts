@@ -24,8 +24,8 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
   },
   spicy: {
     id: 'spicy',
-    label: '매운맛',
-    icon: '🌶️',
+    label: '진한맛',
+    icon: '🍲',
     description: '재료 6종 · 표준 하강 · 균형 난도 (1.2배)',
     activeIngredients: 6,
     shotsPerCeilingDrop: 6,
@@ -37,7 +37,7 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
   },
   buldak: {
     id: 'buldak',
-    label: '불닭맛',
+    label: '매운맛',
     icon: '🔥',
     description: '재료 7종 · 빠른 하강 · 고득점 도전 (1.5배)',
     activeIngredients: 7,
@@ -50,7 +50,7 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
   },
   hell: {
     id: 'hell',
-    label: '극악맛',
+    label: '쓴 맛',
     icon: '💀',
     description: '재료 8종 전체 · 초고속 압박 · 노힌트 (2.0배)',
     activeIngredients: 8,

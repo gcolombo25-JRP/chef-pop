@@ -443,7 +443,7 @@ begin
     from jsonb_array_elements(v_players) as elem;
 
     if v_coop_score >= 100000 then
-      v_coop_tier := '👑 미슐랭 3스타';
+      v_coop_tier := '👑 요리 장인';
       v_coop_next := 100000;
     elsif v_coop_score >= 60000 then
       v_coop_tier := '🥇 골드 주방';

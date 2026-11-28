@@ -117,65 +117,67 @@ export function RulesCardModal({ initialTab = 'basic', onClose }: RulesCardModal
           </button>
         </div>
 
-        {/* 비주얼 카드 미리보기 */}
-        <div className={`rules-card-preview tab-${tab}`}>
-          <div
-            className="kakao-card-ribbon"
-            style={{ background: `linear-gradient(90deg, ${spec.accentFrom}, ${spec.accentTo})` }}
-          />
-          <div className={`rules-card-badge tab-${tab}`}>{spec.badge}</div>
+        {/* 비주얼 카드 미리보기 (중간 영역 독립 스크롤 + 상하 컴팩트) */}
+        <div className="rules-card-scroll-area">
+          <div className={`rules-card-preview tab-${tab}`}>
+            <div
+              className="kakao-card-ribbon"
+              style={{ background: `linear-gradient(90deg, ${spec.accentFrom}, ${spec.accentTo})` }}
+            />
+            <div className={`rules-card-badge tab-${tab}`}>{spec.badge}</div>
 
-          {isIntro && <div className="intro-hero-emojis">🍳 🍡 ⚡</div>}
-          <h3 className={`rules-card-headline${isIntro ? ' intro' : ''}`}>{spec.headline}</h3>
-          <p className={`rules-card-sub${isIntro ? ' intro' : ''}`}>{spec.subline}</p>
+            {isIntro && <div className="intro-hero-emojis">🍳 🍡 ⚡</div>}
+            <h3 className={`rules-card-headline${isIntro ? ' intro' : ''}`}>{spec.headline}</h3>
+            <p className={`rules-card-sub${isIntro ? ' intro' : ''}`}>{spec.subline}</p>
 
-          {isIntro && spec.themeBadges && (
-            <div className="intro-theme-chips">
-              {spec.themeBadges.map((chip) => (
-                <span key={chip} className="intro-theme-chip">
-                  {chip}
-                </span>
+            {isIntro && spec.themeBadges && (
+              <div className="intro-theme-chips">
+                {spec.themeBadges.map((chip) => (
+                  <span key={chip} className="intro-theme-chip">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="rules-section-list">
+              {spec.sections.map((sec) => (
+                <div
+                  key={sec.title}
+                  className="rules-section-item"
+                  style={{ borderLeftColor: sec.accent }}
+                >
+                  <div className="rules-section-title" style={{ color: sec.accent }}>
+                    {sec.icon} {sec.title}
+                  </div>
+                  <ul className="rules-section-ul">
+                    {sec.lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
               ))}
             </div>
-          )}
 
-          <div className="rules-section-list">
-            {spec.sections.map((sec) => (
-              <div
-                key={sec.title}
-                className="rules-section-item"
-                style={{ borderLeftColor: sec.accent }}
-              >
-                <div className="rules-section-title" style={{ color: sec.accent }}>
-                  {sec.icon} {sec.title}
-                </div>
-                <ul className="rules-section-ul">
-                  {sec.lines.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {isIntro ? (
+              <div className="intro-card-cta-banner">{spec.ctaLabel}</div>
+            ) : (
+              <div className="rules-card-tip">{spec.footerTip}</div>
+            )}
           </div>
-
-          {isIntro ? (
-            <div className="intro-card-cta-banner">{spec.ctaLabel}</div>
-          ) : (
-            <div className="rules-card-tip">{spec.footerTip}</div>
-          )}
         </div>
 
-        {statusMsg && <div className="invite-notice">{statusMsg}</div>}
+        {statusMsg && <div className="invite-notice rules-status-notice">{statusMsg}</div>}
 
-        <div className="kakao-modal-actions">
-          <button type="button" className="btn-kakao btn-kakao-full" onClick={handleShare}>
+        <div className="kakao-modal-actions rules-modal-actions">
+          <button type="button" className="btn-kakao btn-kakao-full rules-btn-main" onClick={handleShare}>
             {isIntro ? '💛 새 카톡방에 소개 카드 보내기' : '💛 카톡으로 규칙 카드 보내기'}
           </button>
           <div className="cta-row dual">
-            <button type="button" className="btn-secondary" onClick={handleDownload}>
+            <button type="button" className="btn-secondary rules-btn-sub" onClick={handleDownload}>
               {isIntro ? '🖼️ 홍보 카드 저장' : '🖼️ 카드 저장'}
             </button>
-            <button type="button" className="btn-secondary" onClick={handleCopyText}>
+            <button type="button" className="btn-secondary rules-btn-sub" onClick={handleCopyText}>
               {isIntro ? '📋 소개글+링크 복사' : '📋 요약 복사'}
             </button>
           </div>

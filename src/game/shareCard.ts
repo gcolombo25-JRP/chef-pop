@@ -26,7 +26,7 @@ export interface KakaoCardData {
 }
 
 export function getChefRank(score: number): { badge: string; title: string; color: string } {
-  if (score >= 30000) return { badge: '👑', title: '미슐랭 3스타 셰프', color: '#ffd43b' };
+  if (score >= 30000) return { badge: '👑', title: '요리 장인', color: '#ffd43b' };
   if (score >= 18000) return { badge: '🥇', title: '마스터 셰프', color: '#00e5ff' };
   if (score >= 9000) return { badge: '🥈', title: '수석 셰프', color: '#ff85c0' };
   return { badge: '🥉', title: '열정 셰프', color: '#a8ffd0' };
