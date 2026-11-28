@@ -669,6 +669,30 @@ export async function fetchPlayerRecentRecords(
   }
 }
 
+export async function fetchDifficultyAverageScore(
+  themeId: ThemeId,
+  difficultyId: DifficultyId,
+): Promise<number | null> {
+  const client = getClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('game_records')
+      .select('score')
+      .eq('theme_id', themeId)
+      .eq('difficulty_id', difficultyId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error || !Array.isArray(data) || data.length < 5) return null;
+    const sum = data.reduce((acc, row) => acc + Number(row.score ?? 0), 0);
+    return Math.round(sum / data.length);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPlayerRecipeCollection(
   playerId: string,
   themeId: ThemeId,

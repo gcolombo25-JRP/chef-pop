@@ -20,6 +20,7 @@ export const DEFAULT_BATTLE_RULES: BattleRules = {
   maxAttempts: 3,
   scoringMode: 'best',
   durationMinutes: 1440,
+  stopOnTarget: false,
 };
 
 export const BATTLE_ATTEMPT_OPTIONS: readonly { value: BattleMaxAttempts; label: string }[] = [
@@ -61,7 +62,11 @@ export function formatDurationLabel(durationMinutes: BattleDurationMinutes): str
 }
 
 export function formatRulesSummary(rules: BattleRules): string {
-  return `${formatAttemptsLabel(rules.maxAttempts)} · ${formatScoringLabel(rules.scoringMode)} · ${formatDurationLabel(rules.durationMinutes)}`;
+  const base = `${formatAttemptsLabel(rules.maxAttempts)} · ${formatScoringLabel(rules.scoringMode)} · ${formatDurationLabel(rules.durationMinutes)}`;
+  if (rules.stopOnTarget && rules.targetScore) {
+    return `${base} · 🎯${rules.targetScore.toLocaleString()}점 도달 시 종료`;
+  }
+  return base;
 }
 
 export function generateRoomCode(): string {
@@ -106,6 +111,7 @@ export function parseInviteFromUrl(): ParsedInvite {
   const attParam = params.get('att');
   const scoreParam = params.get('score') as BattleScoringMode | null;
   const durParam = params.get('dur');
+  const stopParam = params.get('stop');
 
   const parsedSeed = seedParam ? Number.parseInt(seedParam, 10) : NaN;
   const parsedTarget = targetParam ? Number.parseInt(targetParam, 10) : NaN;
@@ -113,6 +119,7 @@ export function parseInviteFromUrl(): ParsedInvite {
   const parsedDur = durParam !== null ? Number.parseInt(durParam, 10) : NaN;
   const validAtt = VALID_ATTEMPTS.find((v) => v === parsedAtt) ?? DEFAULT_BATTLE_RULES.maxAttempts;
   const validDur = VALID_DURATIONS.find((v) => v === parsedDur) ?? DEFAULT_BATTLE_RULES.durationMinutes;
+  const stopOnTarget = stopParam === '1';
 
   const hasInviteParams = Boolean(roomParam || seedParam || themeParam || modeParam);
 
@@ -137,12 +144,16 @@ export function parseInviteFromUrl(): ParsedInvite {
             ? scoreParam
             : DEFAULT_BATTLE_RULES.scoringMode,
         durationMinutes: validDur,
+        stopOnTarget,
+        targetScore:
+          Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : undefined,
       },
       team: 'red',
       roomCode: roomParam && /^[A-Z0-9_-]{4,24}$/.test(roomParam) ? roomParam : undefined,
       seed: Number.isFinite(parsedSeed) && parsedSeed > 0 ? parsedSeed : undefined,
       challengeTarget:
         Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : undefined,
+      stopOnTarget,
     },
   };
 }
@@ -169,9 +180,13 @@ export function buildInviteUrl(
     params.set('att', String(config.battleRules.maxAttempts));
     params.set('score', config.battleRules.scoringMode);
     params.set('dur', String(config.battleRules.durationMinutes));
+    if (config.battleRules.stopOnTarget) {
+      params.set('stop', '1');
+    }
   }
-  if (targetScore && targetScore > 0) {
-    params.set('target', String(targetScore));
+  const effectiveTarget = targetScore ?? config.battleRules.targetScore;
+  if (effectiveTarget && effectiveTarget > 0) {
+    params.set('target', String(effectiveTarget));
   }
   return `${base}?${params.toString()}`;
 }

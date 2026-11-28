@@ -108,6 +108,7 @@ export class ChefPopEngine {
   private battleSubMode: BattleSubMode = '1v1';
   private currentSeed = Date.now();
   private targetScore = TARGET_MOCK_SCORE;
+  private stopOnTarget = false;
   private canvasHeight = CANVAS_HEIGHT;
 
   private rng: () => number = createSeededRNG(Date.now());
@@ -410,6 +411,7 @@ export class ChefPopEngine {
     if (config?.playMode) this.playMode = config.playMode;
     if (config?.battleSubMode) this.battleSubMode = config.battleSubMode;
     this.targetScore = config?.challengeTarget ?? TARGET_MOCK_SCORE;
+    this.stopOnTarget = Boolean(config?.stopOnTarget);
     this.currentSeed = config?.seed ?? Math.floor(100000 + Math.random() * 899999);
 
     this.sfx.init();
@@ -632,6 +634,15 @@ export class ChefPopEngine {
     if (!this.passedTarget && this.score > this.targetScore) {
       this.passedTarget = true;
       this.callbacks.onToast(`👑 목표 ${this.targetScore.toLocaleString()}점 추월 완료!`);
+    }
+
+    if (
+      this.stopOnTarget &&
+      this.targetScore > 0 &&
+      this.score >= this.targetScore &&
+      this.state === 'playing'
+    ) {
+      this.endGame('🎯 목표 점수 도달!');
     }
   }
 

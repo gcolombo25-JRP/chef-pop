@@ -22,6 +22,8 @@ export interface BattleRules {
   maxAttempts: BattleMaxAttempts;
   scoringMode: BattleScoringMode;
   durationMinutes: BattleDurationMinutes;
+  stopOnTarget: boolean;
+  targetScore?: number;
 }
 
 export type IngredientKind =
@@ -111,6 +113,7 @@ export interface GameConfig {
   roomCode?: string;
   seed?: number;
   challengeTarget?: number;
+  stopOnTarget?: boolean;
 }
 
 export interface RecipeProgressItem {

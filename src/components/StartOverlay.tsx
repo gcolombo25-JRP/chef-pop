@@ -11,6 +11,7 @@ import {
   DIFFICULTY_LIST,
   THEMES,
   THEME_LIST,
+  computeAutoTargetScore,
   getActiveColors,
   getAvailableRecipes,
 } from '../game/themes';
@@ -26,6 +27,7 @@ import type {
   ThemeId,
 } from '../game/types';
 import {
+  fetchDifficultyAverageScore,
   fetchLeaderboard,
   fetchPlayerRecentRecords,
   fetchPlayerRecipeCollection,
@@ -57,6 +59,7 @@ interface StartOverlayProps {
   onChangeMaxAttempts: (maxAttempts: BattleMaxAttempts) => void;
   onChangeScoringMode: (scoringMode: BattleScoringMode) => void;
   onChangeDurationMinutes: (durationMinutes: BattleDurationMinutes) => void;
+  onChangeStopOnTarget: (stopOnTarget: boolean, autoTargetScore: number) => void;
   onChangeTeam: (team: BattleTeam) => void;
   onLeaveInvitedRoom: () => void;
   onStart: () => void;
@@ -118,6 +121,7 @@ export function StartOverlay({
   onChangeMaxAttempts,
   onChangeScoringMode,
   onChangeDurationMinutes,
+  onChangeStopOnTarget,
   onChangeTeam,
   onLeaveInvitedRoom,
   onStart,
@@ -138,7 +142,24 @@ export function StartOverlay({
   const [recipeCounts, setRecipeCounts] = useState<Record<string, number>>({});
   const [loadingTab, setLoadingTab] = useState(false);
   const [nickSavedFlash, setNickSavedFlash] = useState(false);
+  const [dbAvgScore, setDbAvgScore] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const autoTargetScore = computeAutoTargetScore(
+    config.difficultyId,
+    config.battleSubMode,
+    dbAvgScore,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchDifficultyAverageScore(config.themeId, config.difficultyId).then((avg) => {
+      if (!cancelled) setDbAvgScore(avg);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.themeId, config.difficultyId, dataRefreshKey]);
 
   const handleRegisterClick = () => {
     onCommitNickname(nickname);
@@ -635,6 +656,33 @@ export function StartOverlay({
                             {opt.label}
                           </button>
                         ))}
+                      </div>
+                    </div>
+
+                    <div className="target-rule-row">
+                      <div className="target-rule-info">
+                        <span className="target-rule-title">
+                          🎯 목표 <strong>{autoTargetScore.toLocaleString()}점</strong>
+                        </span>
+                        <span className="target-rule-sub">
+                          110% 자동 산출 · 도달 시 시합 종료
+                        </span>
+                      </div>
+                      <div className="target-rule-toggle">
+                        <button
+                          type="button"
+                          className={`rule-pill${config.battleRules.stopOnTarget ? ' active' : ''}`}
+                          onClick={() => onChangeStopOnTarget(true, autoTargetScore)}
+                        >
+                          적용
+                        </button>
+                        <button
+                          type="button"
+                          className={`rule-pill${!config.battleRules.stopOnTarget ? ' active' : ''}`}
+                          onClick={() => onChangeStopOnTarget(false, autoTargetScore)}
+                        >
+                          미적용
+                        </button>
                       </div>
                     </div>
                   </div>

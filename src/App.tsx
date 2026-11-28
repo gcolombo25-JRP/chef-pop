@@ -174,6 +174,8 @@ export function App() {
           maxAttempts: r.maxAttempts,
           scoringMode: r.scoringMode,
           durationMinutes: r.durationMinutes,
+          stopOnTarget: prev.battleRules.stopOnTarget,
+          targetScore: prev.battleRules.targetScore,
         },
         seed: r.seed,
         roomCode: r.roomCode,
@@ -324,6 +326,23 @@ export function App() {
     [isInvited],
   );
 
+  const handleChangeStopOnTarget = useCallback(
+    (stopOnTarget: boolean, autoTargetScore: number) => {
+      if (isInvited) return;
+      setConfig((prev) => ({
+        ...prev,
+        roomCode: undefined,
+        stopOnTarget,
+        battleRules: {
+          ...prev.battleRules,
+          stopOnTarget,
+          targetScore: stopOnTarget ? autoTargetScore : undefined,
+        },
+      }));
+    },
+    [isInvited],
+  );
+
   const handleChangeTeam = useCallback((team: BattleTeam) => {
     setBattleError(null);
     setConfig((prev) => ({ ...prev, team }));
@@ -411,12 +430,15 @@ export function App() {
             ? Math.max(...roomScoreboard.players.map((p) => p.countedScore))
             : 0;
         const effectiveTarget =
-          prepared.challengeTarget ?? (roomTopScore > 0 ? roomTopScore : undefined);
+          prepared.challengeTarget ??
+          (prepared.battleRules.stopOnTarget ? prepared.battleRules.targetScore : undefined) ??
+          (roomTopScore > 0 ? roomTopScore : undefined);
 
         void enterFullscreen();
         engine.startGame({
           ...prepared,
           challengeTarget: effectiveTarget,
+          stopOnTarget: Boolean(prepared.battleRules.stopOnTarget),
         });
         return;
       }
@@ -579,6 +601,7 @@ export function App() {
           onChangeMaxAttempts={handleChangeMaxAttempts}
           onChangeScoringMode={handleChangeScoringMode}
           onChangeDurationMinutes={handleChangeDurationMinutes}
+          onChangeStopOnTarget={handleChangeStopOnTarget}
           onChangeTeam={handleChangeTeam}
           onLeaveInvitedRoom={handleLeaveInvitedRoom}
           onStart={handleStart}

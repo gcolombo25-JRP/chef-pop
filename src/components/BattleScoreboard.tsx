@@ -38,6 +38,7 @@ export function BattleScoreboard({ scoreboard, playerId, compact = false }: Batt
     maxAttempts: room.maxAttempts,
     scoringMode: room.scoringMode,
     durationMinutes: room.durationMinutes,
+    stopOnTarget: false,
   });
 
   const scoringShort = formatScoringLabel(room.scoringMode);

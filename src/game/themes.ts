@@ -228,6 +228,28 @@ export const THEME_LIST: readonly ThemeDef[] = [
   THEMES.cocktail,
 ];
 
+export const DEFAULT_EXPECTED_AVG_BY_DIFF: Record<DifficultyId, number> = {
+  mild: 13500,
+  spicy: 16000,
+  buldak: 19500,
+  hell: 22000,
+};
+
+/**
+ * 1판 평균 점수의 110% 기준으로 상황(모드·식성)에 맞는 목표 점수 자동 산출
+ */
+export function computeAutoTargetScore(
+  difficultyId: DifficultyId,
+  battleSubMode: BattleSubMode,
+  dbAvgScore?: number | null,
+): number {
+  const baseAvg =
+    dbAvgScore && dbAvgScore >= 3000 ? dbAvgScore : DEFAULT_EXPECTED_AVG_BY_DIFF[difficultyId];
+  const raw =
+    battleSubMode === 'coop' ? baseAvg * 1.1 * 3 : baseAvg * 1.1;
+  return Math.round(raw / 100) * 100;
+}
+
 export function getActiveColors(themeId: ThemeId, difficultyId: DifficultyId): readonly ColorDef[] {
   const count = DIFFICULTIES[difficultyId].activeIngredients;
   return THEMES[themeId].colors.slice(0, count);
