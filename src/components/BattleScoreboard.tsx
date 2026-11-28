@@ -42,6 +42,14 @@ export function BattleScoreboard({ scoreboard, playerId, compact = false }: Batt
 
   const scoringShort = formatScoringLabel(room.scoringMode);
   const visiblePlayers = compact ? players.slice(0, 6) : players;
+  const myEntry = players.find((p) => p.playerId === playerId) ?? null;
+  const myTeam = myEntry?.team ?? 'red';
+  const oppTeam = myTeam === 'red' ? 'blue' : 'red';
+  const myTeamIcon = myTeam === 'red' ? '🔴' : '🔵';
+  const oppTeamIcon = oppTeam === 'red' ? '🔴' : '🔵';
+  const ourTeamStats = teams ? (myTeam === 'red' ? teams.red : teams.blue) : null;
+  const oppTeamStats = teams ? (oppTeam === 'red' ? teams.red : teams.blue) : null;
+  const topOpponent = players.find((p) => p.playerId !== playerId) ?? null;
 
   return (
     <div className={`battle-board-card${compact ? ' compact' : ''}`}>
@@ -52,6 +60,55 @@ export function BattleScoreboard({ scoreboard, playerId, compact = false }: Batt
         </span>
       </div>
       <div className="battle-board-rules">⚖️ {rulesText}</div>
+
+      {/* 내점수 · 우리팀점수 · 상대팀점수 3단 요약 */}
+      <div className="sb-triple-row">
+        <div className="sb-triple-box mine">
+          <span className="sb-triple-k">👤 내점수</span>
+          <span className="sb-triple-v">
+            {myEntry ? myEntry.countedScore.toLocaleString() : '-'}
+          </span>
+        </div>
+
+        {teams && ourTeamStats && oppTeamStats ? (
+          <>
+            <div className={`sb-triple-box our${teams.winner === myTeam ? ' win' : ''}`}>
+              <span className="sb-triple-k">{myTeamIcon} 우리팀</span>
+              <span className="sb-triple-v">{ourTeamStats.avgScore.toLocaleString()}</span>
+            </div>
+            <div className={`sb-triple-box opp${teams.winner === oppTeam ? ' win' : ''}`}>
+              <span className="sb-triple-k">{oppTeamIcon} 상대팀</span>
+              <span className="sb-triple-v">{oppTeamStats.avgScore.toLocaleString()}</span>
+            </div>
+          </>
+        ) : coop ? (
+          <>
+            <div className="sb-triple-box our win">
+              <span className="sb-triple-k">🤝 우리팀 합산</span>
+              <span className="sb-triple-v">{coop.totalScore.toLocaleString()}</span>
+            </div>
+            <div className="sb-triple-box opp">
+              <span className="sb-triple-k">🎯 다음 등급</span>
+              <span className="sb-triple-v">{coop.nextTarget.toLocaleString()}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="sb-triple-box our">
+              <span className="sb-triple-k">📊 내 순위</span>
+              <span className="sb-triple-v">{myEntry ? `${myEntry.rankNo}위` : '-'}</span>
+            </div>
+            <div className="sb-triple-box opp">
+              <span className="sb-triple-k">
+                🏆 {topOpponent ? topOpponent.nickname : '상대 1위'}
+              </span>
+              <span className="sb-triple-v">
+                {topOpponent ? topOpponent.countedScore.toLocaleString() : '-'}
+              </span>
+            </div>
+          </>
+        )}
+      </div>
 
       {/* 팀전(2:2 / 3:3) 스코어 비교 */}
       {teams && (

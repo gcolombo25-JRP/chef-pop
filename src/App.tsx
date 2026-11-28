@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BattleLiveBar } from './components/BattleLiveBar';
 import { EndOverlay, type RecordSyncStatus } from './components/EndOverlay';
 import { GameCanvas } from './components/GameCanvas';
 import { HudBottom } from './components/HudBottom';
@@ -611,6 +612,15 @@ export function App() {
             fullscreenActive={fullscreenActive}
             onToggleFullscreen={handleToggleFullscreen}
             onReturnLobby={handleReturnLobby}
+          />
+
+          <BattleLiveBar
+            playMode={hud.playMode}
+            battleSubMode={hud.battleSubMode}
+            currentScore={hud.score}
+            team={activeAttemptRef.current.team ?? config.team}
+            playerId={playerProfile.id}
+            roomScoreboard={roomScoreboard}
           />
 
           <GameCanvas engine={engine} toastText={toastText} toastVisible={toastVisible} />

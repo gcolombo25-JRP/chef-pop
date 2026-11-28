@@ -90,9 +90,29 @@ export function LeaderboardModal({
           ))}
         </div>
 
-        {/* 현재 대결방이 있으면 상단에 함께 표시 */}
+        {/* 현재 대결방이 있으면 내점수·우리팀·상대팀 3단 요약 포함 스코어보드 표시 */}
         {roomScoreboard && (
           <BattleScoreboard scoreboard={roomScoreboard} playerId={playerId} compact />
+        )}
+
+        {/* 전체 리더보드 내 내점수 vs 1위 점수 요약 */}
+        {!roomScoreboard && isSupabaseConfigured && !loading && entries.length > 0 && (
+          <div className="sb-triple-row">
+            <div className="sb-triple-box mine">
+              <span className="sb-triple-k">👤 내 점수</span>
+              <span className="sb-triple-v">
+                {myEntry ? myEntry.score.toLocaleString() : '-'}
+              </span>
+            </div>
+            <div className="sb-triple-box our">
+              <span className="sb-triple-k">📊 내 순위</span>
+              <span className="sb-triple-v">{myEntry ? `${myEntry.rankNo}위` : '순위권 밖'}</span>
+            </div>
+            <div className="sb-triple-box opp">
+              <span className="sb-triple-k">🥇 전체 1위</span>
+              <span className="sb-triple-v">{entries[0].score.toLocaleString()}</span>
+            </div>
+          </div>
         )}
 
         <div className="lb-board-box">
