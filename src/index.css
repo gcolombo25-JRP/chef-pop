@@ -381,13 +381,50 @@ body,
   transition: opacity 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-/* 미수급(부족) 재료: 선명한 점선 네온 테두리 + 반짝이는 점 + 황금 카운트로 한눈에 쏙 */
+/* 미수급(부족) 재료: 테두리를 따라 빛이 빙글빙글 회전하며 반짝이는 네온 칩 */
 .recipe-chip.missing {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
   opacity: 1;
-  border-style: dashed;
-  background: linear-gradient(135deg, rgba(255, 212, 59, 0.14), rgba(15, 23, 48, 0.92));
+  border-color: rgba(255, 212, 59, 0.25);
+  background: transparent;
   color: #fff;
-  box-shadow: 0 0 10px rgba(255, 212, 59, 0.2);
+  box-shadow: 0 0 10px rgba(255, 212, 59, 0.22);
+}
+
+.recipe-chip.missing::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  height: 220%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.12) 0deg 210deg,
+    #ffd43b 270deg,
+    #00e5ff 325deg,
+    rgba(255, 255, 255, 0.15) 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: chipBorderSpin 2.1s linear infinite;
+  z-index: -2;
+}
+
+.recipe-chip.missing::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #212a52, #121833);
+  z-index: -1;
+}
+
+@keyframes chipBorderSpin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
 }
 
 /* 이미 모은 재료: 깔끔한 녹색 완료 배지 */

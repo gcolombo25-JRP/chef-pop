@@ -52,9 +52,10 @@ export function drawIngredient(
     }
 
     case 'tofu': {
+      // 윗면: 뽀얀 순백색 두부
       const topGrad = ctx.createLinearGradient(-s * 0.7, -s * 0.55, s * 0.7, 0);
       topGrad.addColorStop(0, '#ffffff');
-      topGrad.addColorStop(1, '#dff9ff');
+      topGrad.addColorStop(1, '#f8f9fa');
       ctx.fillStyle = topGrad;
       ctx.beginPath();
       ctx.moveTo(0, -s * 0.62);
@@ -64,7 +65,8 @@ export function drawIngredient(
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#e7f5ff';
+      // 왼쪽면: 밝은 아이보리 화이트
+      ctx.fillStyle = '#f1f3f5';
       ctx.beginPath();
       ctx.moveTo(-s * 0.72, -s * 0.2);
       ctx.lineTo(0, s * 0.16);
@@ -73,7 +75,8 @@ export function drawIngredient(
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#99e9f2';
+      // 오른쪽면: 은은한 두부 크림 그레이 (푸른빛 제거)
+      ctx.fillStyle = '#dee2e6';
       ctx.beginPath();
       ctx.moveTo(0, s * 0.16);
       ctx.lineTo(s * 0.72, -s * 0.2);
@@ -82,7 +85,7 @@ export function drawIngredient(
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(0, 155, 195, 0.42)';
+      ctx.strokeStyle = 'rgba(134, 142, 150, 0.55)';
       ctx.lineWidth = Math.max(1.1, s * 0.06);
       ctx.beginPath();
       ctx.moveTo(-s * 0.72, -s * 0.2);
