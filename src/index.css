@@ -443,6 +443,11 @@ body,
   flex-shrink: 0;
 }
 
+.ingredient-mini-canvas {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
 .recipe-dot.pulse-dot {
   animation: dotPulse 1.1s infinite alternate;
 }

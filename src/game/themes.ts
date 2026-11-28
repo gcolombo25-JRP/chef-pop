@@ -102,7 +102,7 @@ export const BATTLE_SUB_MODES: readonly { id: BattleSubMode; icon: string; label
 // ==========================================
 const BANCHAN_COLORS: readonly ColorDef[] = [
   { id: 0, fill: '#ff3b5c', glow: '#ff8ca0', ingredient: 'chili', name: '고추' },
-  { id: 1, fill: '#38e8ff', glow: '#a8f6ff', ingredient: 'tofu', name: '두부' },
+  { id: 1, fill: '#f8f9fa', glow: '#ffffff', ingredient: 'tofu', name: '두부' },
   { id: 2, fill: '#00e676', glow: '#8cffc7', ingredient: 'cucumber', name: '오이' },
   { id: 3, fill: '#ffd43b', glow: '#ffec85', ingredient: 'cabbage', name: '배추' },
   { id: 4, fill: '#b537ff', glow: '#dda0ff', ingredient: 'eggplant', name: '가지' },

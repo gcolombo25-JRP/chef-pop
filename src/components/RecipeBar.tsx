@@ -1,5 +1,6 @@
 import { THEMES } from '../game/themes';
 import type { RecipeSnapshot, ThemeId } from '../game/types';
+import { IngredientIcon } from './IngredientIcon';
 
 interface RecipeBarProps {
   themeId: ThemeId;
@@ -78,6 +79,7 @@ export function RecipeBar({
           {recipe.items.map((item) => {
             const done = item.current >= item.required;
             const remain = Math.max(0, item.required - item.current);
+            const colDef = theme.colors[item.colorId] ?? theme.colors[0];
             return (
               <span
                 key={item.colorId}
@@ -87,10 +89,7 @@ export function RecipeBar({
                   done ? `${item.name} 완료` : `${item.name} ${remain}개 더 필요`
                 }
               >
-                <span
-                  className={`recipe-dot${done ? '' : ' pulse-dot'}`}
-                  style={{ backgroundColor: item.fill, boxShadow: done ? 'none' : `0 0 8px ${item.fill}` }}
-                />
+                <IngredientIcon kind={colDef.ingredient} size={18} />
                 <span className="recipe-chip-name">{item.name}</span>
                 <span className={`recipe-count${done ? ' done' : ' missing'}`}>
                   {done ? '✓' : `${item.current}/${item.required}`}

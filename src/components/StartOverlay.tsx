@@ -38,6 +38,7 @@ import {
   type LeaderboardEntry,
 } from '../lib/supabase';
 import { BattleScoreboard } from './BattleScoreboard';
+import { IngredientIcon } from './IngredientIcon';
 
 interface StartOverlayProps {
   config: GameConfig;
@@ -736,7 +737,7 @@ export function StartOverlay({
               <div className="ingredient-legend">
                 {activeColors.map((col) => (
                   <span key={col.id} className="legend-pill" style={{ borderColor: col.fill }}>
-                    <span className="recipe-dot" style={{ backgroundColor: col.fill }} />
+                    <IngredientIcon kind={col.ingredient} size={19} />
                     {col.name}
                   </span>
                 ))}
@@ -767,7 +768,7 @@ export function StartOverlay({
                             <span key={req.colorId} className="combo-part">
                               {idx > 0 && <span className="combo-plus">+</span>}
                               <span className="combo-pill" style={{ borderColor: col.fill }}>
-                                <span className="recipe-dot" style={{ backgroundColor: col.fill }} />
+                                <IngredientIcon kind={col.ingredient} size={18} />
                                 {col.name}
                               </span>
                             </span>
