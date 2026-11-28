@@ -1312,11 +1312,285 @@ body,
   backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
-  padding: 24px 20px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 20px 18px;
   text-align: center;
   z-index: 20;
+}
+
+.overlay-inner {
+  width: 100%;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ==========================================
+   셰프 닉네임 / 로비 탭 / 랭킹 / 기록 스타일
+   ========================================== */
+.nickname-row-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nickname-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(0, 229, 255, 0.32);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.nickname-input:focus {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.14);
+}
+
+.nickname-input::placeholder {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.db-status-chip {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 9px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+.db-status-chip.online {
+  color: #a8ffd0;
+  background: rgba(0, 230, 118, 0.16);
+  border: 1px solid rgba(0, 230, 118, 0.4);
+}
+
+.db-status-chip.local {
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.lobby-card-tabs {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr 0.95fr;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.lobby-card-tab {
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.lobby-card-tab.active {
+  color: #fff;
+  border-color: #ffd43b;
+  background: rgba(255, 212, 59, 0.2);
+}
+
+.recipe-book-row.collected {
+  border-color: rgba(0, 230, 118, 0.32);
+  background: rgba(0, 230, 118, 0.07);
+}
+
+.recipe-done-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #a8ffd0;
+  background: rgba(0, 230, 118, 0.18);
+  border: 1px solid rgba(0, 230, 118, 0.35);
+  border-radius: 8px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.rank-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.rank-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rank-block-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffd43b;
+}
+
+.rank-empty {
+  padding: 18px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  color: #94a3b8;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rank-row.is-me {
+  border-color: rgba(0, 229, 255, 0.55);
+  background: rgba(0, 229, 255, 0.14);
+}
+
+.rank-no {
+  min-width: 32px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.rank-no.rank-1,
+.rank-no.rank-2,
+.rank-no.rank-3 {
+  font-size: 17px;
+}
+
+.rank-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank-meta {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.rank-score {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.history-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.history-tags {
+  font-size: 14px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.history-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.sync-badge {
+  font-size: 13px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.sync-badge.saving {
+  color: #74c0fc;
+  background: rgba(116, 192, 252, 0.14);
+  border: 1px solid rgba(116, 192, 252, 0.35);
+}
+
+.sync-badge.synced {
+  color: #a8ffd0;
+  background: rgba(0, 230, 118, 0.16);
+  border: 1px solid rgba(0, 230, 118, 0.4);
+}
+
+.sync-badge.local,
+.sync-badge.error {
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.end-rank-card {
+  width: 100%;
+  background: rgba(255, 212, 59, 0.08);
+  border: 1px solid rgba(255, 212, 59, 0.32);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.end-rank-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffd43b;
+  margin-bottom: 7px;
 }
 
 .end-meta-pills {

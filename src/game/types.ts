@@ -224,6 +224,8 @@ export interface EndSummary {
   playMode: PlayMode;
   battleSubMode: BattleSubMode;
   seed: number;
+  playedSeconds: number;
+  completedRecipeIds: readonly string[];
 }
 
 export interface HudSnapshot {

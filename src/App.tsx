@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EndOverlay } from './components/EndOverlay';
+import { EndOverlay, type RecordSyncStatus } from './components/EndOverlay';
 import { GameCanvas } from './components/GameCanvas';
 import { HudBottom } from './components/HudBottom';
 import { HudTop } from './components/HudTop';
@@ -19,17 +19,37 @@ import type { KakaoCardData, KakaoCardKind } from './game/shareCard';
 import type {
   BattleSubMode,
   DifficultyId,
+  EndSummary,
   GameConfig,
   HudSnapshot,
   PlayMode,
   ThemeId,
 } from './game/types';
+import {
+  fetchSeedRanking,
+  getOrCreatePlayerProfile,
+  isSupabaseConfigured,
+  saveNicknameLocally,
+  submitGameRecord,
+  syncPlayerNickname,
+  type LeaderboardEntry,
+  type SubmitRecordResult,
+} from './lib/supabase';
 
 export function App() {
   const [initialInvite] = useState(() => parseInviteFromUrl());
   const [config, setConfig] = useState<GameConfig>(initialInvite.config);
   const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
   const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
+
+  const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
+  const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
+  const [dataRefreshKey, setDataRefreshKey] = useState(0);
+
+  const [syncStatus, setSyncStatus] = useState<RecordSyncStatus>('idle');
+  const [syncResult, setSyncResult] = useState<SubmitRecordResult | null>(null);
+  const [seedRankings, setSeedRankings] = useState<LeaderboardEntry[]>([]);
+  const submittedSummaryRef = useRef<EndSummary | null>(null);
 
   const [fullscreenActive, setFullscreenActive] = useState(() => isFullscreen());
   const fullscreenSupported = isFullscreenSupported();
@@ -86,6 +106,61 @@ export function App() {
     };
   }, [engine]);
 
+  // 게임 종료 시 자동으로 Supabase chef_pop 스키마에 기록 저장 + 시드 순위 조회
+  useEffect(() => {
+    const summary = hud.endSummary;
+    if (hud.state !== 'ended' || !summary) {
+      submittedSummaryRef.current = null;
+      return;
+    }
+    if (submittedSummaryRef.current === summary) return;
+    submittedSummaryRef.current = summary;
+
+    let cancelled = false;
+    setSyncStatus(isSupabaseConfigured ? 'saving' : 'local');
+    setSyncResult(null);
+    setSeedRankings([]);
+
+    void submitGameRecord(playerProfile, summary).then(async (res) => {
+      if (cancelled) return;
+      setSyncResult(res);
+      setDataRefreshKey((k) => k + 1);
+
+      if (res.synced) {
+        setSyncStatus('synced');
+        if (summary.playMode === 'battle' || (res.seedTotalPlayers ?? 0) > 1) {
+          const rows = await fetchSeedRanking(summary.seed, 10);
+          if (!cancelled) {
+            setSeedRankings(rows);
+          }
+        }
+      } else if (!isSupabaseConfigured) {
+        setSyncStatus('local');
+      } else {
+        setSyncStatus('error');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hud.state, hud.endSummary, playerProfile]);
+
+  const handleChangeNickname = useCallback((nextName: string) => {
+    setNicknameInput(nextName);
+  }, []);
+
+  const handleCommitNickname = useCallback(
+    (rawName: string) => {
+      const clean = saveNicknameLocally(rawName);
+      setNicknameInput(clean);
+      const updated = { ...playerProfile, nickname: clean };
+      setPlayerProfile(updated);
+      void syncPlayerNickname(updated);
+    },
+    [playerProfile],
+  );
+
   const handleChangeTheme = useCallback((themeId: ThemeId) => {
     setConfig((prev) => ({ ...prev, themeId }));
   }, []);
@@ -103,10 +178,17 @@ export function App() {
   }, []);
 
   const handleStart = useCallback(() => {
+    const clean = saveNicknameLocally(nicknameInput);
+    if (clean !== playerProfile.nickname) {
+      const updated = { ...playerProfile, nickname: clean };
+      setPlayerProfile(updated);
+      setNicknameInput(clean);
+      void syncPlayerNickname(updated);
+    }
     setCardModal(null);
     void enterFullscreen();
     engine.startGame(config);
-  }, [engine, config]);
+  }, [engine, config, nicknameInput, playerProfile]);
 
   const handleToggleFullscreen = useCallback(() => {
     void toggleFullscreen();
@@ -208,8 +290,13 @@ export function App() {
         <StartOverlay
           config={config}
           isInvited={initialInvite.isInvited}
+          playerId={playerProfile.id}
+          nickname={nicknameInput}
+          dataRefreshKey={dataRefreshKey}
           fullscreenActive={fullscreenActive}
           fullscreenSupported={fullscreenSupported}
+          onChangeNickname={handleChangeNickname}
+          onCommitNickname={handleCommitNickname}
           onToggleFullscreen={handleToggleFullscreen}
           onChangeTheme={handleChangeTheme}
           onChangeDifficulty={handleChangeDifficulty}
@@ -252,6 +339,10 @@ export function App() {
           {hud.state === 'ended' && hud.endSummary && (
             <EndOverlay
               summary={hud.endSummary}
+              playerId={playerProfile.id}
+              syncStatus={syncStatus}
+              syncResult={syncResult}
+              seedRankings={seedRankings}
               onRestart={handleRestart}
               onExit={handleExitGame}
               onOpenCard={handleOpenEndCard}

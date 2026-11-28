@@ -138,6 +138,8 @@ export class ChefPopEngine {
   private popups: ScorePopup[] = [];
   private servingTrays: ServingTray[] = [];
   private stats: GameStats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+  private completedRecipeIds: string[] = [];
+  private playedElapsedSec = 0;
   private endSummary: EndSummary | null = null;
 
   private currentRecipe: RecipeDef | null = null;
@@ -444,6 +446,8 @@ export class ChefPopEngine {
     this.highlightedCells = new Set();
     this.loadPulse = 0;
     this.stats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+    this.completedRecipeIds = [];
+    this.playedElapsedSec = 0;
     this.endSummary = null;
 
     this.currentRecipe = pickNextRecipeForTheme(
@@ -497,6 +501,8 @@ export class ChefPopEngine {
       playMode: this.playMode,
       battleSubMode: this.battleSubMode,
       seed: this.currentSeed,
+      playedSeconds: Math.max(1, Math.round(this.playedElapsedSec)),
+      completedRecipeIds: [...this.completedRecipeIds],
     };
 
     this.emitHudIfChanged(true);
@@ -718,6 +724,7 @@ export class ChefPopEngine {
     if (allDone) {
       const completed = this.currentRecipe;
       this.stats.recipesCompleted++;
+      this.completedRecipeIds.push(completed.id);
       this.potBounce = 1.35;
       this.shakeTime = 0.14;
 
@@ -1081,6 +1088,7 @@ export class ChefPopEngine {
 
     if (this.state !== 'playing') return;
 
+    this.playedElapsedSec += dt;
     this.timeLeft -= dt;
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
