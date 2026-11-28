@@ -29,7 +29,7 @@ export function GameCanvas({ engine, toastText, toastVisible }: GameCanvasProps)
 
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       // 가로 400 기준 원형 구슬 비율을 100% 유지하면서 상하 여백이 생기지 않도록 높이를 동적 맞춤
-      logicalH = Math.max(520, Math.min(760, Math.round(CANVAS_WIDTH * (rect.height / rect.width))));
+      logicalH = Math.max(520, Math.min(860, Math.round(CANVAS_WIDTH * (rect.height / rect.width))));
       engine.setViewportHeight(logicalH);
       canvas.width = Math.round(CANVAS_WIDTH * dpr);
       canvas.height = Math.round(logicalH * dpr);

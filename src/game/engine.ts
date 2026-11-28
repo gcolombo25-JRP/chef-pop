@@ -523,10 +523,10 @@ export class ChefPopEngine {
     if (this.state !== 'playing' || this.projectile) return;
     this.sfx.init();
 
-    const distLauncher = Math.hypot(pos.x - LAUNCHER_X, pos.y - this.launcherY);
+    // 오직 왼쪽 스왑(교체) 버튼 영역을 직접 탭했을 때만 교체 (발사대 터치 시 오스왑 원천 차단!)
     const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - this.swapPreviewY);
     if (
-      (distLauncher < 36 || distSwapPreview < 26) &&
+      distSwapPreview < 34 &&
       this.currentBall &&
       this.nextBall &&
       !this.currentBall.itemType

@@ -63,6 +63,7 @@ interface StartOverlayProps {
   onOpenInviteCard: () => void;
   onOpenIntroCard: () => void;
   onOpenRulesCard: () => void;
+  onOpenLeaderboard: () => void;
 }
 
 type LobbyPanelTab = 'recipes' | 'ranking' | 'history';
@@ -110,6 +111,7 @@ export function StartOverlay({
   onOpenInviteCard,
   onOpenIntroCard,
   onOpenRulesCard,
+  onOpenLeaderboard,
 }: StartOverlayProps) {
   const theme = THEMES[config.themeId];
   const diff = DIFFICULTIES[config.difficultyId];
@@ -124,6 +126,13 @@ export function StartOverlay({
   const [recentRecords, setRecentRecords] = useState<GameRecordRow[]>([]);
   const [recipeCounts, setRecipeCounts] = useState<Record<string, number>>({});
   const [loadingTab, setLoadingTab] = useState(false);
+  const [nickSavedFlash, setNickSavedFlash] = useState(false);
+
+  const handleRegisterClick = () => {
+    onCommitNickname(nickname);
+    setNickSavedFlash(true);
+    window.setTimeout(() => setNickSavedFlash(false), 1800);
+  };
 
   const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
   const lockedByRoom = Boolean(isInvited && config.roomCode);
@@ -190,7 +199,14 @@ export function StartOverlay({
       <div className="start-scroll-body">
         <div className="start-header">
           <div className="start-header-row">
-            <span className="title-badge">스냅팝 90 · 셰프</span>
+            <button
+              type="button"
+              className="rank-pill-btn"
+              onClick={onOpenLeaderboard}
+              title="전체 리더보드 보기"
+            >
+              🏆 랭킹
+            </button>
             <button
               type="button"
               className="intro-pill-btn"
@@ -214,7 +230,7 @@ export function StartOverlay({
                 onClick={onToggleFullscreen}
                 title={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
               >
-                {fullscreenActive ? '🗗 축소' : '⛶ 전체화면'}
+                {fullscreenActive ? '🗗 축소' : '⛶ 전체'}
               </button>
             )}
             {lockedByRoom && config.roomCode && (
@@ -250,7 +266,7 @@ export function StartOverlay({
 
         {battleError && <div className="battle-error-banner">{battleError}</div>}
 
-        {/* 0. 셰프 닉네임 1줄 입력 */}
+        {/* 0. 셰프 닉네임 1줄 입력 + [등록] 버튼 */}
         <div className="lobby-inline-row">
           <span className="lobby-inline-label">셰프</span>
           <div className="nickname-row-box">
@@ -265,16 +281,19 @@ export function StartOverlay({
               onBlur={(e) => onCommitNickname(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
+                  handleRegisterClick();
                   e.currentTarget.blur();
                 }
               }}
             />
-            <span
-              className={`db-status-chip ${isSupabaseConfigured ? 'online' : 'local'}`}
-              title={isSupabaseConfigured ? 'Supabase chef_pop 스키마 연동됨' : '로컬 기록 모드'}
+            <button
+              type="button"
+              className={`nick-register-btn${nickSavedFlash ? ' saved' : ''}`}
+              onClick={handleRegisterClick}
+              title="셰프 닉네임 등록"
             >
-              {isSupabaseConfigured ? '☁️ DB' : '💾 로컬'}
-            </span>
+              {nickSavedFlash ? '✓ 완료' : '등록'}
+            </button>
           </div>
         </div>
 

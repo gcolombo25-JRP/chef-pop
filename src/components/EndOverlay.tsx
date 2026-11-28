@@ -22,6 +22,7 @@ interface EndOverlayProps {
   onRestart: () => void;
   onExit: () => void;
   onOpenCard: (kind: KakaoCardKind) => void;
+  onOpenLeaderboard: () => void;
 }
 
 export function EndOverlay({
@@ -34,6 +35,7 @@ export function EndOverlay({
   onRestart,
   onExit,
   onOpenCard,
+  onOpenLeaderboard,
 }: EndOverlayProps) {
   const theme = THEMES[summary.themeId];
   const diff = DIFFICULTIES[summary.difficultyId];
@@ -190,6 +192,14 @@ export function EndOverlay({
               👑 실력 자랑
             </button>
           </div>
+
+          <button
+            type="button"
+            className="btn-secondary btn-lb-open"
+            onClick={onOpenLeaderboard}
+          >
+            🏆 전체 리더보드 보기
+          </button>
         </div>
       </div>
     </div>

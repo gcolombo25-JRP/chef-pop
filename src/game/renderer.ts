@@ -455,8 +455,8 @@ function drawVesselFront(
   ctx.ellipse(POT_X, potRimY, halfW, 11, 0, 0, Math.PI);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = '900 12px sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.font = '900 15px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
@@ -569,17 +569,17 @@ function drawUrgencyOverlay(
   ctx.lineWidth = isCritical ? 6 : 3.5;
   ctx.strokeRect(1.5, 1.5, CANVAS_WIDTH - 3, H - 3);
 
-  const badgeAlpha = 0.65 + heartbeat * 0.35;
+  const badgeAlpha = 0.72 + heartbeat * 0.28;
   ctx.globalAlpha = badgeAlpha;
-  ctx.fillStyle = isCritical ? '#ff2a55' : '#ff6b35';
-  ctx.font = '900 13px sans-serif';
+  ctx.font = '900 17px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(
-    isCritical ? '🚨 LAST SPURT! HURRY! 🚨' : '⏰ HURRY UP! 시간 임박!',
-    CANVAS_WIDTH / 2,
-    deadlineY - 6,
-  );
+  const warnText = isCritical ? '🚨 마지막 스퍼트! 서둘러!' : '⏰ 시간 임박! HURRY UP!';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(8, 11, 22, 0.85)';
+  ctx.strokeText(warnText, CANVAS_WIDTH / 2, deadlineY - 6);
+  ctx.fillStyle = isCritical ? '#ff4d6d' : '#ff922b';
+  ctx.fillText(warnText, CANVAS_WIDTH / 2, deadlineY - 6);
 
   ctx.restore();
 }
@@ -795,26 +795,29 @@ function drawServingTray(
   drawSparkle(ctx, 56, -28, 4.5 + tw2 * 4, 0.9, '#ffffff');
   drawSparkle(ctx, 0, -56, 4 + tw1 * 3.5, 0.85, '#ffd43b');
 
-  // 5) 트레이 하단 완성 요리 이름표 배너
+  // 5) 트레이 하단 완성 요리 이름표 배너 (크고 선명하게)
   const labelText = `${tray.icon} ${tray.name} 완성!`;
-  ctx.font = '900 14px sans-serif';
-  const pillW = Math.max(138, ctx.measureText(labelText).width + 26);
-  ctx.fillStyle = 'rgba(11, 16, 36, 0.92)';
+  ctx.font = '900 17px sans-serif';
+  const pillW = Math.max(158, ctx.measureText(labelText).width + 28);
+  ctx.fillStyle = 'rgba(11, 16, 36, 0.94)';
   ctx.strokeStyle = '#ffd43b';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.roundRect(-pillW / 2, 20, pillW, 26, 13);
+  ctx.roundRect(-pillW / 2, 20, pillW, 30, 15);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(labelText, 0, 33.5);
+  ctx.fillText(labelText, 0, 35.5);
 
+  ctx.font = '900 16px sans-serif';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(8, 11, 22, 0.88)';
+  ctx.strokeText(`+${tray.rewardPoints.toLocaleString()}`, 0, 62);
   ctx.fillStyle = '#ffd43b';
-  ctx.font = '900 13px sans-serif';
-  ctx.fillText(`+${tray.rewardPoints.toLocaleString()}`, 0, 56);
+  ctx.fillText(`+${tray.rewardPoints.toLocaleString()}`, 0, 62);
 
   ctx.restore();
 }
@@ -888,13 +891,37 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
 
   drawAimLine(ctx, scene, launcherY);
 
-  // 발사대 베이스
+  // 발사대 베이스 (현재 발사 볼을 뚜렷하게 강조)
   ctx.save();
-  ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
-  ctx.lineWidth = 3;
+  const launcherGlow = ctx.createRadialGradient(
+    LAUNCHER_X,
+    launcherY,
+    18,
+    LAUNCHER_X,
+    launcherY,
+    40,
+  );
+  launcherGlow.addColorStop(0, 'rgba(0, 229, 255, 0.24)');
+  launcherGlow.addColorStop(1, 'rgba(0, 229, 255, 0)');
+  ctx.fillStyle = launcherGlow;
   ctx.beginPath();
-  ctx.arc(LAUNCHER_X, launcherY, 34, 0, Math.PI * 2);
+  ctx.arc(LAUNCHER_X, launcherY, 40, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = scene.feverActive ? 'rgba(255, 46, 147, 0.85)' : 'rgba(0, 229, 255, 0.78)';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(LAUNCHER_X, launcherY, 33, 0, Math.PI * 2);
   ctx.stroke();
+
+  // 위쪽 방향 발사 화살표
+  ctx.fillStyle = scene.feverActive ? '#ff85c0' : '#00e5ff';
+  ctx.beginPath();
+  ctx.moveTo(LAUNCHER_X, launcherY - 41);
+  ctx.lineTo(LAUNCHER_X - 7, launcherY - 32);
+  ctx.lineTo(LAUNCHER_X + 7, launcherY - 32);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 
   if (scene.currentBall && !scene.projectile) {
@@ -905,22 +932,47 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       launcherY,
       scene.currentBall.color,
       scene.currentBall.itemType,
+      1.04,
     );
   }
+  ctx.save();
+  ctx.font = '900 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#00e5ff';
+  ctx.fillText('▲ 현재 볼', LAUNCHER_X, launcherY + 37);
+  ctx.restore();
+
+  // 왼쪽 대기(교체) 볼 — 발사 볼과 멀리 떨어뜨리고 점선 박스 + '🔄 교체'로 명확히 구분
   if (scene.nextBall) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 48, 0.72)';
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(SWAP_PREVIEW_X, swapPreviewY - 2, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
     drawVinylBubble(
       ctx,
       scene.themeId,
       SWAP_PREVIEW_X,
-      swapPreviewY,
+      swapPreviewY - 2,
       scene.nextBall.color,
       scene.nextBall.itemType,
-      0.66,
+      0.62,
     );
-    ctx.fillStyle = '#a3b3cc';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.save();
+    ctx.fillStyle = '#ffe066';
+    ctx.font = '900 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SWAP', SWAP_PREVIEW_X, swapPreviewY + 27);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🔄 교체', SWAP_PREVIEW_X, swapPreviewY + 30);
+    ctx.restore();
   }
 
   if (scene.projectile) {
@@ -968,9 +1020,12 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
 
   for (const p of scene.popups) {
     ctx.globalAlpha = Math.max(0, p.life);
-    ctx.fillStyle = p.color;
-    ctx.font = '900 17px sans-serif';
+    ctx.font = '900 22px sans-serif';
     ctx.textAlign = 'center';
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = 'rgba(8, 11, 22, 0.88)';
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color;
     ctx.fillText(p.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;

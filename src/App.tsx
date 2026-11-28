@@ -4,6 +4,7 @@ import { GameCanvas } from './components/GameCanvas';
 import { HudBottom } from './components/HudBottom';
 import { HudTop } from './components/HudTop';
 import { KakaoCardModal } from './components/KakaoCardModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { RecipeBar } from './components/RecipeBar';
 import { RulesCardModal } from './components/RulesCardModal';
 import { StartOverlay } from './components/StartOverlay';
@@ -54,6 +55,8 @@ export function App() {
   const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
   const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
   const [rulesModalTab, setRulesModalTab] = useState<RulesCardTab | null>(null);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const userExitedFsRef = useRef(false);
 
   const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
   const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
@@ -84,6 +87,26 @@ export function App() {
       document.removeEventListener('webkitfullscreenchange', syncFs);
     };
   }, []);
+
+  // 모바일/카톡 접속 시 첫 화면 터치 순간 자동으로 전체화면 진입 시도
+  useEffect(() => {
+    if (!fullscreenSupported) return;
+    const isCoarse =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768);
+    if (!isCoarse) return;
+
+    const tryAutoFullscreen = () => {
+      if (!userExitedFsRef.current && !isFullscreen()) {
+        void enterFullscreen();
+      }
+      window.removeEventListener('pointerdown', tryAutoFullscreen);
+    };
+    window.addEventListener('pointerdown', tryAutoFullscreen, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', tryAutoFullscreen);
+    };
+  }, [fullscreenSupported]);
 
   const [toastText, setToastText] = useState('🔥 피버 타임! 점수 2배!');
   const [toastVisible, setToastVisible] = useState(false);
@@ -369,6 +392,11 @@ export function App() {
   }, [config, launchGameWithFairCheck]);
 
   const handleToggleFullscreen = useCallback(() => {
+    if (isFullscreen()) {
+      userExitedFsRef.current = true;
+    } else {
+      userExitedFsRef.current = false;
+    }
     void toggleFullscreen();
   }, []);
 
@@ -516,6 +544,7 @@ export function App() {
           onOpenInviteCard={handleOpenInviteCard}
           onOpenIntroCard={() => setRulesModalTab('intro')}
           onOpenRulesCard={() => setRulesModalTab(config.playMode === 'battle' ? 'battle' : 'basic')}
+          onOpenLeaderboard={() => setLeaderboardOpen(true)}
         />
       ) : (
         <>
@@ -559,6 +588,7 @@ export function App() {
               onRestart={handleRestart}
               onExit={handleExitGame}
               onOpenCard={handleOpenEndCard}
+              onOpenLeaderboard={() => setLeaderboardOpen(true)}
             />
           )}
         </>
@@ -577,6 +607,16 @@ export function App() {
         <RulesCardModal
           initialTab={rulesModalTab}
           onClose={() => setRulesModalTab(null)}
+        />
+      )}
+
+      {leaderboardOpen && (
+        <LeaderboardModal
+          initialThemeId={hud.state === 'idle' ? config.themeId : hud.themeId}
+          initialDifficultyId={hud.state === 'idle' ? config.difficultyId : hud.difficultyId}
+          playerId={playerProfile.id}
+          roomScoreboard={roomScoreboard}
+          onClose={() => setLeaderboardOpen(false)}
         />
       )}
     </div>
