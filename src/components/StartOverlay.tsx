@@ -61,6 +61,7 @@ interface StartOverlayProps {
   onLeaveInvitedRoom: () => void;
   onStart: () => void;
   onOpenInviteCard: () => void;
+  onOpenRulesCard: () => void;
 }
 
 type LobbyPanelTab = 'recipes' | 'ranking' | 'history';
@@ -106,6 +107,7 @@ export function StartOverlay({
   onLeaveInvitedRoom,
   onStart,
   onOpenInviteCard,
+  onOpenRulesCard,
 }: StartOverlayProps) {
   const theme = THEMES[config.themeId];
   const diff = DIFFICULTIES[config.difficultyId];
@@ -187,6 +189,14 @@ export function StartOverlay({
         <div className="start-header">
           <div className="start-header-row">
             <span className="title-badge">스냅팝 90 · 셰프 에디션</span>
+            <button
+              type="button"
+              className="rules-pill-btn"
+              onClick={onOpenRulesCard}
+              title="게임 규칙 설명서 카드 보기"
+            >
+              📖 규칙
+            </button>
             {fullscreenSupported && (
               <button
                 type="button"

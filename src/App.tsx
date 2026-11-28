@@ -5,6 +5,7 @@ import { HudBottom } from './components/HudBottom';
 import { HudTop } from './components/HudTop';
 import { KakaoCardModal } from './components/KakaoCardModal';
 import { RecipeBar } from './components/RecipeBar';
+import { RulesCardModal } from './components/RulesCardModal';
 import { StartOverlay } from './components/StartOverlay';
 import { ChefPopEngine } from './game/engine';
 import {
@@ -51,6 +52,7 @@ export function App() {
   const [config, setConfig] = useState<GameConfig>(initialInvite.config);
   const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
   const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
 
   const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
   const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
@@ -511,6 +513,7 @@ export function App() {
           onLeaveInvitedRoom={handleLeaveInvitedRoom}
           onStart={handleStart}
           onOpenInviteCard={handleOpenInviteCard}
+          onOpenRulesCard={() => setRulesModalOpen(true)}
         />
       ) : (
         <>
@@ -565,6 +568,13 @@ export function App() {
           allowSwitchKind={cardAllowSwitch}
           onChangeKind={handleSwitchCardKind}
           onClose={() => setCardModal(null)}
+        />
+      )}
+
+      {rulesModalOpen && (
+        <RulesCardModal
+          initialTab={config.playMode === 'battle' ? 'battle' : 'basic'}
+          onClose={() => setRulesModalOpen(false)}
         />
       )}
     </div>
