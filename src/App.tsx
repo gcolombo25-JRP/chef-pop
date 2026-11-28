@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BattleLiveBar } from './components/BattleLiveBar';
 import { EndOverlay, type RecordSyncStatus } from './components/EndOverlay';
 import { GameCanvas } from './components/GameCanvas';
 import { HudBottom } from './components/HudBottom';
 import { HudTop } from './components/HudTop';
-import { KakaoCardModal } from './components/KakaoCardModal';
-import { LeaderboardModal } from './components/LeaderboardModal';
 import { RecipeBar } from './components/RecipeBar';
-import { RulesCardModal } from './components/RulesCardModal';
 import { StartOverlay } from './components/StartOverlay';
+
+const KakaoCardModal = lazy(() =>
+  import('./components/KakaoCardModal').then((m) => ({ default: m.KakaoCardModal })),
+);
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })),
+);
+const RulesCardModal = lazy(() =>
+  import('./components/RulesCardModal').then((m) => ({ default: m.RulesCardModal })),
+);
 import { ChefPopEngine } from './game/engine';
 import {
   enterFullscreen,
@@ -678,31 +685,33 @@ export function App() {
         </>
       )}
 
-      {cardModal && (
-        <KakaoCardModal
-          data={cardModal}
-          allowSwitchKind={cardAllowSwitch}
-          onChangeKind={handleSwitchCardKind}
-          onClose={() => setCardModal(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {cardModal && (
+          <KakaoCardModal
+            data={cardModal}
+            allowSwitchKind={cardAllowSwitch}
+            onChangeKind={handleSwitchCardKind}
+            onClose={() => setCardModal(null)}
+          />
+        )}
 
-      {rulesModalTab && (
-        <RulesCardModal
-          initialTab={rulesModalTab}
-          onClose={() => setRulesModalTab(null)}
-        />
-      )}
+        {rulesModalTab && (
+          <RulesCardModal
+            initialTab={rulesModalTab}
+            onClose={() => setRulesModalTab(null)}
+          />
+        )}
 
-      {leaderboardOpen && (
-        <LeaderboardModal
-          initialThemeId={hud.state === 'idle' ? config.themeId : hud.themeId}
-          initialDifficultyId={hud.state === 'idle' ? config.difficultyId : hud.difficultyId}
-          playerId={playerProfile.id}
-          roomScoreboard={roomScoreboard}
-          onClose={() => setLeaderboardOpen(false)}
-        />
-      )}
+        {leaderboardOpen && (
+          <LeaderboardModal
+            initialThemeId={hud.state === 'idle' ? config.themeId : hud.themeId}
+            initialDifficultyId={hud.state === 'idle' ? config.difficultyId : hud.difficultyId}
+            playerId={playerProfile.id}
+            roomScoreboard={roomScoreboard}
+            onClose={() => setLeaderboardOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

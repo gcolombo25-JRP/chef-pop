@@ -13,7 +13,7 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
     id: 'mild',
     label: '순한맛',
     icon: '🐣',
-    description: '재료 5종 · 느린 하강 · 힌트 빠름 (1.0배)',
+    description: '재료 5종 · 긴 조준선 · 느린 하강 · 빠른 충전 (1.0배)',
     activeIngredients: 5,
     shotsPerCeilingDrop: 8,
     ceilingDropStep: 18,
@@ -21,12 +21,17 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
     hintMissTrigger: 2,
     hintDroughtSec: 6.0,
     scoreMultiplier: 1.0,
+    aimMaxLength: 620,
+    aimMaxBounces: 2,
+    initialRows: 4,
+    clusterRate: 0.48,
+    gaugeMax: 9,
   },
   spicy: {
     id: 'spicy',
     label: '진한맛',
     icon: '🍲',
-    description: '재료 6종 · 표준 하강 · 균형 난도 (1.2배)',
+    description: '재료 6종 · 표준 조준선 · 균형 난도 (1.2배)',
     activeIngredients: 6,
     shotsPerCeilingDrop: 6,
     ceilingDropStep: 22,
@@ -34,12 +39,17 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
     hintMissTrigger: 3,
     hintDroughtSec: 7.5,
     scoreMultiplier: 1.2,
+    aimMaxLength: 420,
+    aimMaxBounces: 1,
+    initialRows: 5,
+    clusterRate: 0.38,
+    gaugeMax: 10,
   },
   buldak: {
     id: 'buldak',
     label: '매운맛',
     icon: '🔥',
-    description: '재료 7종 · 빠른 하강 · 고득점 도전 (1.5배)',
+    description: '재료 7종 · 짧은 조준선 · 빠른 하강 (1.5배)',
     activeIngredients: 7,
     shotsPerCeilingDrop: 5,
     ceilingDropStep: 26,
@@ -47,12 +57,17 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
     hintMissTrigger: 4,
     hintDroughtSec: 9.0,
     scoreMultiplier: 1.5,
+    aimMaxLength: 300,
+    aimMaxBounces: 1,
+    initialRows: 5,
+    clusterRate: 0.3,
+    gaugeMax: 11,
   },
   hell: {
     id: 'hell',
     label: '쓴 맛',
     icon: '💀',
-    description: '재료 8종 전체 · 초고속 압박 · 노힌트 (2.0배)',
+    description: '재료 8종 · 무반사 직선 조준 · 초고속 압박 (2.0배)',
     activeIngredients: 8,
     shotsPerCeilingDrop: 4,
     ceilingDropStep: 30,
@@ -60,6 +75,11 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
     hintMissTrigger: 999,
     hintDroughtSec: 999,
     scoreMultiplier: 2.0,
+    aimMaxLength: 200,
+    aimMaxBounces: 0,
+    initialRows: 6,
+    clusterRate: 0.22,
+    gaugeMax: 12,
   },
 };
 
@@ -121,7 +141,7 @@ const TANGHULU_COLORS: readonly ColorDef[] = [
   { id: 3, fill: '#ffd43b', glow: '#fff099', ingredient: 'tangerine', name: '귤' },
   { id: 4, fill: '#b537ff', glow: '#e0a8ff', ingredient: 'grape', name: '포도' },
   { id: 5, fill: '#00c9a7', glow: '#7efce6', ingredient: 'pineapple', name: '파인애플' },
-  { id: 6, fill: '#ff4da6', glow: '#ffa8d4', ingredient: 'cherry', name: '체리' },
+  { id: 6, fill: '#f06595', glow: '#ffadd2', ingredient: 'cherry', name: '체리' },
   { id: 7, fill: '#d99a52', glow: '#f5cfa0', ingredient: 'peanut', name: '땅콩' },
 ];
 
@@ -229,10 +249,10 @@ export const THEME_LIST: readonly ThemeDef[] = [
 ];
 
 export const DEFAULT_EXPECTED_AVG_BY_DIFF: Record<DifficultyId, number> = {
-  mild: 13500,
-  spicy: 16000,
-  buldak: 19500,
-  hell: 22000,
+  mild: 16000,
+  spicy: 19500,
+  buldak: 21500,
+  hell: 24000,
 };
 
 /**

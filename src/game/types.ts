@@ -101,6 +101,11 @@ export interface DifficultyDef {
   hintMissTrigger: number;
   hintDroughtSec: number;
   scoreMultiplier: number;
+  aimMaxLength: number;
+  aimMaxBounces: number;
+  initialRows: number;
+  clusterRate: number;
+  gaugeMax: number;
 }
 
 export interface GameConfig {
@@ -293,6 +298,8 @@ export interface RenderScene {
   nextBall: Ball | null;
   projectile: Projectile | null;
   aimAngle: number;
+  aimMaxLength: number;
+  aimMaxBounces: number;
   isAiming: boolean;
   feverActive: boolean;
   shakeTime: number;

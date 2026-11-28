@@ -485,10 +485,10 @@ function drawAimLine(ctx: CanvasRenderingContext2D, scene: RenderScene, launcher
   let dy = Math.sin(scene.aimAngle);
   ctx.moveTo(x, y);
 
-  const maxLen = scene.feverActive ? 750 : 420;
+  const maxLen = scene.feverActive ? 750 : scene.aimMaxLength;
   let remaining = maxLen;
   let bounces = 0;
-  const maxBounces = scene.feverActive ? 2 : 1;
+  const maxBounces = scene.feverActive ? 2 : scene.aimMaxBounces;
 
   while (remaining > 0 && bounces <= maxBounces) {
     const step = 8;

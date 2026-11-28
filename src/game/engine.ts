@@ -10,9 +10,7 @@ import {
   FEVER_COMBO_TRIGGER,
   FEVER_DURATION_SEC,
   GAME_DURATION_SEC,
-  GAUGE_MAX,
   HINT_SCORE_MULTIPLIER,
-  INITIAL_ROWS,
   ITEM_TYPES,
   LAUNCHER_X,
   MASS_DROP_BONUS_THRESHOLD,
@@ -308,7 +306,7 @@ export class ChefPopEngine {
       isCritical: timeLeftSec <= CRITICAL_TIME_SEC && this.state === 'playing',
       isFever: this.feverTimer > 0 && this.state === 'playing',
       hintActive: this.hintActive && this.state === 'playing',
-      gaugePct: Math.min(100, Math.round((this.gauge / GAUGE_MAX) * 100)),
+      gaugePct: Math.min(100, Math.round((this.gauge / this.getDifficulty().gaugeMax) * 100)),
       items: [this.items[0], this.items[1]],
       recipe: this.buildRecipeSnapshot(),
       endSummary: this.endSummary,
@@ -397,7 +395,7 @@ export class ChefPopEngine {
     return present;
   }
 
-  private fillRowsClustered(rowCount: number): void {
+  private fillRowsClustered(rowCount: number, clusterRate = 0.36): void {
     const activeCount = this.getDifficulty().activeIngredients;
     this.grid = [];
     for (let r = 0; r < rowCount; r++) {
@@ -416,7 +414,7 @@ export class ChefPopEngine {
         }
 
         let color: number;
-        if (neighborColors.length > 0 && this.rng() < 0.36) {
+        if (neighborColors.length > 0 && this.rng() < clusterRate) {
           color = neighborColors[Math.floor(this.rng() * neighborColors.length)];
         } else {
           color = Math.floor(this.rng() * activeCount);
@@ -437,7 +435,8 @@ export class ChefPopEngine {
 
     this.sfx.init();
     this.rng = createSeededRNG(this.currentSeed);
-    this.fillRowsClustered(INITIAL_ROWS);
+    const diff = this.getDifficulty();
+    this.fillRowsClustered(diff.initialRows, diff.clusterRate);
 
     this.ceilingY = 0;
     this.shotCount = 0;
@@ -545,6 +544,7 @@ export class ChefPopEngine {
     this.currentBall.itemType = item.type;
     this.refreshHighlightedCells(true);
     this.sfx.itemEquip();
+    this.grantPendingItems();
     this.emitHudIfChanged(true);
   }
 
@@ -831,7 +831,12 @@ export class ChefPopEngine {
     this.emitHudIfChanged();
   }
 
-  private popCells(cells: CellCoord[], isBomb = false, spawnCompletedDish = true): void {
+  private popCells(
+    cells: CellCoord[],
+    isBomb = false,
+    spawnCompletedDish = true,
+    gaugeScale = isBomb ? 0.5 : 1,
+  ): void {
     if (cells.length === 0) return;
 
     let sumX = 0;
@@ -883,16 +888,29 @@ export class ChefPopEngine {
       }
     }
 
-    this.gauge += poppedCount;
-    while (this.gauge >= GAUGE_MAX) {
-      this.gauge -= GAUGE_MAX;
+    this.addGauge(poppedCount * gaugeScale);
+  }
+
+  private addGauge(amount: number): void {
+    if (amount <= 0) return;
+    this.gauge += amount;
+    this.grantPendingItems();
+  }
+
+  private grantPendingItems(): void {
+    const gaugeMax = this.getDifficulty().gaugeMax;
+    while (this.gauge >= gaugeMax) {
       const emptyIdx = this.items.indexOf(null);
-      if (emptyIdx !== -1) {
-        const gained = ITEM_TYPES[Math.floor(this.rng() * ITEM_TYPES.length)];
-        this.items[emptyIdx] = gained;
-        this.sfx.itemGain();
-        this.callbacks.onToast(`🎁 아이템 획득: ${gained.icon} ${gained.label}!`);
+      if (emptyIdx === -1) {
+        // 슬롯 2칸이 모두 찼으면 게이지 100%에서 대기했다가 슬롯 비우는 즉시 지급
+        this.gauge = gaugeMax;
+        break;
       }
+      this.gauge -= gaugeMax;
+      const gained = ITEM_TYPES[Math.floor(this.rng() * ITEM_TYPES.length)];
+      this.items[emptyIdx] = gained;
+      this.sfx.itemGain();
+      this.callbacks.onToast(`🎁 아이템 획득: ${gained.icon} ${gained.label}!`);
     }
   }
 
@@ -925,6 +943,7 @@ export class ChefPopEngine {
 
     if (dropCount > 0) {
       this.stats.dropped += dropCount;
+      this.addGauge(dropCount);
       this.sfx.drop();
       const droppedName = this.getColorDef(lastDroppedColor).name;
       if (droppedName) {
@@ -952,7 +971,8 @@ export class ChefPopEngine {
       this.sfx.allClear();
       this.addScore(3000, CANVAS_WIDTH / 2, this.canvasHeight / 2, '✨ ALL CLEAR!', 1, 'bonus');
       this.ceilingY = 0;
-      this.fillRowsClustered(ALL_CLEAR_RESPAWN_ROWS);
+      const diff = this.getDifficulty();
+      this.fillRowsClustered(ALL_CLEAR_RESPAWN_ROWS, diff.clusterRate);
     }
   }
 
@@ -1231,7 +1251,7 @@ export class ChefPopEngine {
                 const hitColor = this.grid[r][c]!.color;
                 const isHintCell = proj.hintKeys.has(`${r},${c}`);
                 const scale = isHintCell ? HINT_SCORE_MULTIPLIER : 1;
-                this.popCells([[r, c]], false, false);
+                this.popCells([[r, c]], false, false, 0.5);
                 this.spawnFallingToPot(p.x, p.y, hitColor, 'dish', true);
                 const laserName = this.getColorDef(hitColor).name;
                 if (laserName) {
@@ -1377,6 +1397,8 @@ export class ChefPopEngine {
       nextBall: this.nextBall,
       projectile: this.projectile,
       aimAngle: this.aimAngle,
+      aimMaxLength: this.getDifficulty().aimMaxLength,
+      aimMaxBounces: this.getDifficulty().aimMaxBounces,
       isAiming: this.isAiming,
       feverActive: this.feverTimer > 0,
       shakeTime: this.shakeTime,
