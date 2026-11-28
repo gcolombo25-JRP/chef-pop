@@ -1,4 +1,4 @@
-export type RulesCardTab = 'basic' | 'battle';
+export type RulesCardTab = 'intro' | 'basic' | 'battle';
 
 export interface RuleSectionItem {
   icon: string;
@@ -14,12 +14,64 @@ export interface RulesCardSpec {
   subline: string;
   accentFrom: string;
   accentTo: string;
+  themeBadges?: readonly string[];
   sections: readonly RuleSectionItem[];
   footerTip: string;
+  ctaLabel: string;
   shareText: string;
 }
 
 export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
+  intro: {
+    tab: 'intro',
+    badge: '✨ 설치 없이 1초 플레이 · 무료 웹게임',
+    headline: '90초 요리 슈팅 「스냅팝 90」',
+    subline: '심심할 때 딱 90초! 우리 카톡방 최고 셰프는 누구?',
+    accentFrom: '#ff2e93',
+    accentTo: '#ffd43b',
+    themeBadges: ['🍳 밥반찬 17종', '🍡 탕후루 16종', '⚡ 칵테일 19종'],
+    sections: [
+      {
+        icon: '⚡',
+        title: '앱 설치 NO · 회원가입 NO!',
+        accent: '#00e5ff',
+        lines: [
+          '카톡에서 링크만 누르면 다운로드 없이 1초 만에 바로 플레이!',
+          '닉네임만 적으면 내 기록·레시피 도감·전체 랭킹이 자동 저장돼요.',
+        ],
+      },
+      {
+        icon: '🔥',
+        title: '90초 팡팡! 손맛 폭발 요리 콤보',
+        accent: '#ffd43b',
+        lines: [
+          '드래그해서 같은 재료 3개+ 터뜨리고 제시된 요리를 완성(+50% 보너스)!',
+          '4콤보 피버(점수 2배) · 폭탄/무지개/레이저 아이템으로 짜릿한 역전!',
+        ],
+      },
+      {
+        icon: '🏆',
+        title: '카톡방 공정 대결 (개인전·팀전·협동전)',
+        accent: '#ff85c0',
+        lines: [
+          '초청장 1장으로 100% 똑같은 보드에서 개인전 · 2:2 · 3:3 · 협동전 승부!',
+          '10분 번개 대결부터 72시간 장기전까지 단톡방에서 편하게 겨뤄보세요.',
+        ],
+      },
+    ],
+    footerTip: '👇 아래 링크 누르고 지금 바로 첫 90초 도전해 보세요!',
+    ctaLabel: '🔥 설치 없이 1초 만에 바로 요리 시작하기!',
+    shareText:
+      `🎉 [무료 웹게임 소개] 90초 요리 슈팅 「스냅팝 90」\n` +
+      `📱 앱 설치 ❌ 회원가입 ❌ 링크 누르면 1초 만에 바로 시작!\n\n` +
+      `🍳 밥반찬 · 🍡 탕후루 · ⚡ 칵테일\n` +
+      `딱 90초 동안 재료를 팡팡 터뜨려 요리를 완성하는 초간단 꿀잼 게임이에요!\n\n` +
+      `🏆 우리 카톡방 1등은 누구?!\n` +
+      `• 개인전 / 2:2 · 3:3 팀전 / 협동전 (100% 동일 보드 공정 승부)\n` +
+      `• 닉네임만 입력하면 실시간 전체 랭킹 & 미슐랭 3스타 도전 👑\n\n` +
+      `심심할 때 딱 90초만 한 판 해보세요! 👇\n` +
+      `https://gcolombo25-jrp.github.io/chef-pop/`,
+  },
   basic: {
     tab: 'basic',
     badge: '📖 게임 규칙 설명서 ①',
@@ -66,6 +118,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       },
     ],
     footerTip: '💡 팁: 위쪽 연결 고리를 끊어 한꺼번에 8개+ 떨어뜨리면 +3초 보너스!',
+    ctaLabel: '🍳 지금 바로 90초 요리 도전하기!',
     shareText:
       `[📖 스냅팝 90 게임 규칙 설명서]\n` +
       `🎯 드래그 조준·발사! 같은 재료 3개+ 팡! (왼쪽 볼 탭=교체)\n` +
@@ -120,6 +173,7 @@ export const RULES_CARDS: Record<RulesCardTab, RulesCardSpec> = {
       },
     ],
     footerTip: '📩 로비에서 [🏆 대결 게임] 선택 → [📩 카톡 초청장]으로 바로 초대하세요!',
+    ctaLabel: '⚔️ 지금 바로 카톡방 공정 대결 시작!',
     shareText:
       `[⚔️ 스냅팝 90 카톡 공정 대결 룰]\n` +
       `🎲 초청장 1장 = 100% 동일 보드 · 시작 시 횟수 선차감(리셋 차단)\n` +
@@ -152,7 +206,7 @@ function wrapCanvasText(
 }
 
 /**
- * 카카오톡 공유/저장용 고해상도 720×1040 규칙 설명서 카드 PNG 생성
+ * 카카오톡 공유/저장용 고해상도 720×1040 홍보/규칙 설명서 카드 PNG 생성
  */
 export async function renderRulesCardBlob(tab: RulesCardTab): Promise<Blob | null> {
   const W = 720;
@@ -167,11 +221,32 @@ export async function renderRulesCardBlob(tab: RulesCardTab): Promise<Blob | nul
 
   // 배경
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#161f44');
-  bg.addColorStop(0.55, '#0c1126');
-  bg.addColorStop(1, '#080b16');
+  if (tab === 'intro') {
+    bg.addColorStop(0, '#23164a');
+    bg.addColorStop(0.5, '#111734');
+    bg.addColorStop(1, '#080b18');
+  } else {
+    bg.addColorStop(0, '#161f44');
+    bg.addColorStop(0.55, '#0c1126');
+    bg.addColorStop(1, '#080b16');
+  }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
+
+  // 소개 카드용 은은한 배경 네온 글로우
+  if (tab === 'intro') {
+    const g1 = ctx.createRadialGradient(140, 180, 10, 140, 180, 220);
+    g1.addColorStop(0, 'rgba(255, 46, 147, 0.28)');
+    g1.addColorStop(1, 'rgba(255, 46, 147, 0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createRadialGradient(580, 210, 10, 580, 210, 220);
+    g2.addColorStop(0, 'rgba(0, 229, 255, 0.24)');
+    g2.addColorStop(1, 'rgba(0, 229, 255, 0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+  }
 
   // 상단 악센트 바
   const topBar = ctx.createLinearGradient(0, 0, W, 0);
@@ -181,38 +256,76 @@ export async function renderRulesCardBlob(tab: RulesCardTab): Promise<Blob | nul
   ctx.fillRect(0, 0, W, 16);
 
   // 외곽 프레임
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.strokeStyle = tab === 'intro' ? 'rgba(254, 229, 0, 0.34)' : 'rgba(255, 255, 255, 0.14)';
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.roundRect(24, 34, W - 48, H - 68, 32);
   ctx.stroke();
 
   // 상단 배지
-  ctx.fillStyle = spec.tab === 'battle' ? '#fee500' : '#00e5ff';
+  const badgeW = tab === 'intro' ? 430 : 350;
+  ctx.fillStyle = tab === 'basic' ? '#00e5ff' : '#fee500';
   ctx.beginPath();
-  ctx.roundRect(W / 2 - 175, 58, 350, 50, 25);
+  ctx.roundRect(W / 2 - badgeW / 2, 56, badgeW, 50, 25);
   ctx.fill();
 
   ctx.fillStyle = '#11162b';
-  ctx.font = '900 25px sans-serif';
+  ctx.font = '900 24px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(spec.badge, W / 2, 84);
+  ctx.fillText(spec.badge, W / 2, 82);
 
-  // 타이틀 & 부제
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 36px sans-serif';
-  ctx.fillText(spec.headline, W / 2, 146);
-
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '700 21px sans-serif';
-  ctx.fillText(spec.subline, W / 2, 188);
-
-  // 4개 규칙 섹션 카드
   let y = 224;
+
+  if (tab === 'intro') {
+    // 히어로 이모지 + 대형 타이틀 + 3테마 칩
+    ctx.font = '64px sans-serif';
+    ctx.fillText('🍳  🍡  ⚡', W / 2, 152);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 44px sans-serif';
+    ctx.fillText(spec.headline, W / 2, 220);
+
+    ctx.fillStyle = '#ffe066';
+    ctx.font = '800 23px sans-serif';
+    ctx.fillText(spec.subline, W / 2, 264);
+
+    // 3개 테마 필
+    const pills = spec.themeBadges ?? [];
+    const pillW = 190;
+    const pillGap = 16;
+    const startX = (W - (pillW * pills.length + pillGap * (pills.length - 1))) / 2;
+    pills.forEach((label, idx) => {
+      const px = startX + idx * (pillW + pillGap);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+      ctx.strokeStyle = idx === 0 ? '#00e5ff' : idx === 1 ? '#ff66c4' : '#ffd43b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(px, 294, pillW, 46, 23);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 21px sans-serif';
+      ctx.fillText(label, px + pillW / 2, 318);
+    });
+
+    y = 366;
+  } else {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 36px sans-serif';
+    ctx.fillText(spec.headline, W / 2, 146);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 21px sans-serif';
+    ctx.fillText(spec.subline, W / 2, 188);
+    y = 224;
+  }
+
+  // 규칙 / 매력 포인트 섹션 카드
   const cardX = 52;
   const cardW = W - 104;
-  const cardH = 160;
+  const cardH = tab === 'intro' ? 156 : 160;
   const gap = 16;
 
   for (const sec of spec.sections) {
@@ -224,20 +337,17 @@ export async function renderRulesCardBlob(tab: RulesCardTab): Promise<Blob | nul
     ctx.fill();
     ctx.stroke();
 
-    // 왼쪽 포인트 바
     ctx.fillStyle = sec.accent;
     ctx.beginPath();
     ctx.roundRect(cardX, y + 14, 7, cardH - 28, 4);
     ctx.fill();
 
-    // 섹션 제목
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillStyle = sec.accent;
     ctx.font = '900 25px sans-serif';
     ctx.fillText(`${sec.icon} ${sec.title}`, cardX + 24, y + 16);
 
-    // 본문 2줄 (자동 줄바꿈 지원)
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '700 20px sans-serif';
     let lineY = y + 56;
@@ -253,24 +363,39 @@ export async function renderRulesCardBlob(tab: RulesCardTab): Promise<Blob | nul
     y += cardH + gap;
   }
 
-  // 하단 팁 배너
-  ctx.fillStyle = 'rgba(254, 229, 0, 0.14)';
-  ctx.strokeStyle = 'rgba(254, 229, 0, 0.42)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(52, y + 4, W - 104, 58, 16);
-  ctx.fill();
-  ctx.stroke();
+  // 하단 CTA / 팁 배너
+  if (tab === 'intro') {
+    ctx.fillStyle = topBar;
+    ctx.beginPath();
+    ctx.roundRect(52, y + 4, W - 104, 72, 20);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 27px sans-serif';
+    ctx.fillText(spec.ctaLabel, W / 2, y + 41);
+  } else {
+    ctx.fillStyle = 'rgba(254, 229, 0, 0.14)';
+    ctx.strokeStyle = 'rgba(254, 229, 0, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(52, y + 4, W - 104, 58, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe066';
+    ctx.font = '800 20px sans-serif';
+    ctx.fillText(spec.footerTip, W / 2, y + 33);
+  }
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffe066';
+  ctx.fillStyle = '#94a3b8';
   ctx.font = '800 20px sans-serif';
-  ctx.fillText(spec.footerTip, W / 2, y + 33);
-
-  ctx.fillStyle = '#64748b';
-  ctx.font = '700 19px sans-serif';
-  ctx.fillText('gcolombo25-jrp.github.io/chef-pop', W / 2, H - 56);
+  ctx.fillText('gcolombo25-jrp.github.io/chef-pop', W / 2, H - 54);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
@@ -290,7 +415,7 @@ export async function shareRulesCard(
     try {
       const blob = await renderRulesCardBlob(tab);
       if (blob && typeof File !== 'undefined') {
-        const file = new File([blob], `snappop90-rules-${tab}.png`, { type: 'image/png' });
+        const file = new File([blob], `snappop90-${tab}-card.png`, { type: 'image/png' });
         const canShareFiles =
           typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
         if (canShareFiles) {
@@ -333,7 +458,7 @@ export async function downloadRulesCardImage(tab: RulesCardTab): Promise<boolean
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `snappop90-rules-${tab}.png`;
+  a.download = `snappop90-${tab}-card.png`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

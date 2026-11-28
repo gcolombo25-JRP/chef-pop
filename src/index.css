@@ -653,12 +653,27 @@ body,
   color: #ffe066;
   background: rgba(255, 212, 59, 0.16);
   border: 1px solid rgba(255, 212, 59, 0.5);
-  padding: 4px 11px;
+  padding: 4px 10px;
   border-radius: 18px;
   cursor: pointer;
 }
 
 .rules-pill-btn:active {
+  transform: scale(0.95);
+}
+
+.intro-pill-btn {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ff9de2;
+  background: rgba(255, 46, 147, 0.18);
+  border: 1px solid rgba(255, 46, 147, 0.55);
+  padding: 4px 10px;
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.intro-pill-btn:active {
   transform: scale(0.95);
 }
 
@@ -1926,6 +1941,11 @@ body,
   border-color: rgba(254, 229, 0, 0.52);
 }
 
+.rules-card-preview.tab-intro {
+  background: linear-gradient(160deg, #271852 0%, #11183a 58%, #090c1a 100%);
+  border-color: rgba(255, 46, 147, 0.55);
+}
+
 .rules-card-badge {
   background: #00e5ff;
   color: #0b1024;
@@ -1936,9 +1956,16 @@ body,
   margin-top: 3px;
 }
 
-.rules-card-badge.tab-battle {
+.rules-card-badge.tab-battle,
+.rules-card-badge.tab-intro {
   background: #fee500;
   color: #191919;
+}
+
+.intro-hero-emojis {
+  font-size: 28px;
+  letter-spacing: 6px;
+  line-height: 1.1;
 }
 
 .rules-card-headline {
@@ -1949,12 +1976,51 @@ body,
   letter-spacing: -0.4px;
 }
 
+.rules-card-headline.intro {
+  font-size: 20px;
+}
+
 .rules-card-sub {
   font-size: 12.5px;
   font-weight: 700;
   color: #cbd5e1;
   text-align: center;
   margin-bottom: 2px;
+}
+
+.rules-card-sub.intro {
+  color: #ffe066;
+  font-weight: 800;
+}
+
+.intro-theme-chips {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.intro-theme-chip {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  border-radius: 14px;
+  padding: 3px 9px;
+}
+
+.intro-card-cta-banner {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, #ff2e93, #ff8a00);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(255, 46, 147, 0.35);
 }
 
 .rules-section-list {

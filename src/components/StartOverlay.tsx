@@ -61,6 +61,7 @@ interface StartOverlayProps {
   onLeaveInvitedRoom: () => void;
   onStart: () => void;
   onOpenInviteCard: () => void;
+  onOpenIntroCard: () => void;
   onOpenRulesCard: () => void;
 }
 
@@ -107,6 +108,7 @@ export function StartOverlay({
   onLeaveInvitedRoom,
   onStart,
   onOpenInviteCard,
+  onOpenIntroCard,
   onOpenRulesCard,
 }: StartOverlayProps) {
   const theme = THEMES[config.themeId];
@@ -188,7 +190,15 @@ export function StartOverlay({
       <div className="start-scroll-body">
         <div className="start-header">
           <div className="start-header-row">
-            <span className="title-badge">스냅팝 90 · 셰프 에디션</span>
+            <span className="title-badge">스냅팝 90 · 셰프</span>
+            <button
+              type="button"
+              className="intro-pill-btn"
+              onClick={onOpenIntroCard}
+              title="새 카톡방 게임 소개 & 참여 유도 카드"
+            >
+              📣 소개
+            </button>
             <button
               type="button"
               className="rules-pill-btn"

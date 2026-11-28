@@ -16,6 +16,7 @@ import {
   toggleFullscreen,
 } from './game/fullscreen';
 import { generateRoomCode, parseInviteFromUrl } from './game/invite';
+import type { RulesCardTab } from './game/rulesCard';
 import type { KakaoCardData, KakaoCardKind } from './game/shareCard';
 import type {
   BattleDurationMinutes,
@@ -52,7 +53,7 @@ export function App() {
   const [config, setConfig] = useState<GameConfig>(initialInvite.config);
   const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
   const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
-  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [rulesModalTab, setRulesModalTab] = useState<RulesCardTab | null>(null);
 
   const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
   const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
@@ -513,7 +514,8 @@ export function App() {
           onLeaveInvitedRoom={handleLeaveInvitedRoom}
           onStart={handleStart}
           onOpenInviteCard={handleOpenInviteCard}
-          onOpenRulesCard={() => setRulesModalOpen(true)}
+          onOpenIntroCard={() => setRulesModalTab('intro')}
+          onOpenRulesCard={() => setRulesModalTab(config.playMode === 'battle' ? 'battle' : 'basic')}
         />
       ) : (
         <>
@@ -571,10 +573,10 @@ export function App() {
         />
       )}
 
-      {rulesModalOpen && (
+      {rulesModalTab && (
         <RulesCardModal
-          initialTab={config.playMode === 'battle' ? 'battle' : 'basic'}
-          onClose={() => setRulesModalOpen(false)}
+          initialTab={rulesModalTab}
+          onClose={() => setRulesModalTab(null)}
         />
       )}
     </div>
