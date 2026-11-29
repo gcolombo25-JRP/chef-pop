@@ -313,17 +313,42 @@ export function loadLocalRecipeCollection(themeId: ThemeId): Record<string, numb
   }
 }
 
-export async function syncPlayerNickname(profile: PlayerProfile): Promise<boolean> {
+export interface NicknameSyncResult {
+  ok: boolean;
+  nickname: string;
+  duplicate?: boolean;
+  message?: string;
+}
+
+export async function syncPlayerNickname(profile: PlayerProfile): Promise<NicknameSyncResult> {
+  const clean = sanitizeNickname(profile.nickname);
   const client = getClient();
-  if (!client) return false;
+  if (!client) {
+    return { ok: true, nickname: clean };
+  }
   try {
-    const { error } = await client.rpc('upsert_player', {
+    const { data, error } = await client.rpc('upsert_player', {
       p_player_id: profile.id,
-      p_nickname: sanitizeNickname(profile.nickname),
+      p_nickname: clean,
     });
-    return !error;
+    if (error) {
+      return { ok: false, nickname: clean, message: '닉네임 저장 중 오류가 발생했습니다.' };
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row && row.ok === false && row.reason === 'DUPLICATE_NICKNAME') {
+      return {
+        ok: false,
+        duplicate: true,
+        nickname: row.nickname ? String(row.nickname) : clean,
+        message: '이미 사용 중인 닉네임입니다. 다른 이름을 입력해 주세요.',
+      };
+    }
+    return {
+      ok: true,
+      nickname: row?.nickname ? String(row.nickname) : clean,
+    };
   } catch {
-    return false;
+    return { ok: false, nickname: clean, message: '네트워크 오류로 저장하지 못했습니다.' };
   }
 }
 

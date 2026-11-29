@@ -68,6 +68,8 @@ export function App() {
 
   const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
   const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const [nicknameSaved, setNicknameSaved] = useState(false);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
 
   const [roomScoreboard, setRoomScoreboard] = useState<BattleRoomScoreboard | null>(null);
@@ -243,15 +245,34 @@ export function App() {
 
   const handleChangeNickname = useCallback((nextName: string) => {
     setNicknameInput(nextName);
+    setNicknameError(null);
+    setNicknameSaved(false);
   }, []);
 
   const handleCommitNickname = useCallback(
-    (rawName: string) => {
+    async (rawName: string): Promise<boolean> => {
       const clean = saveNicknameLocally(rawName);
-      setNicknameInput(clean);
-      const updated = { ...playerProfile, nickname: clean };
-      setPlayerProfile(updated);
-      void syncPlayerNickname(updated);
+      setNicknameError(null);
+      const res = await syncPlayerNickname({ ...playerProfile, nickname: clean });
+      if (!res.ok) {
+        if (res.duplicate) {
+          const rollback = res.nickname || playerProfile.nickname;
+          saveNicknameLocally(rollback);
+          setNicknameError(res.message ?? '이미 사용 중인 닉네임입니다.');
+          setNicknameSaved(false);
+          return false;
+        }
+        setNicknameError(res.message ?? '닉네임 저장 실패');
+        return false;
+      }
+
+      const finalName = saveNicknameLocally(res.nickname || clean);
+      setNicknameInput(finalName);
+      setPlayerProfile((prev) => ({ ...prev, nickname: finalName }));
+      setNicknameSaved(true);
+      setDataRefreshKey((k) => k + 1);
+      window.setTimeout(() => setNicknameSaved(false), 2000);
+      return true;
     },
     [playerProfile],
   );
@@ -389,12 +410,14 @@ export function App() {
   const launchGameWithFairCheck = useCallback(
     async (targetConfig: GameConfig) => {
       const clean = saveNicknameLocally(nicknameInput);
-      const activeProfile =
-        clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
-      if (activeProfile !== playerProfile) {
-        setPlayerProfile(activeProfile);
-        setNicknameInput(clean);
-        void syncPlayerNickname(activeProfile);
+      let activeProfile = playerProfile;
+      if (clean !== playerProfile.nickname) {
+        const ok = await handleCommitNickname(clean);
+        if (!ok) {
+          showToast('🚫 이미 사용 중인 닉네임입니다. 다른 별명을 입력해 주세요.');
+          return;
+        }
+        activeProfile = { ...playerProfile, nickname: clean };
       }
 
       setBattleError(null);
@@ -454,7 +477,7 @@ export function App() {
       void enterFullscreen();
       engine.startGame(targetConfig);
     },
-    [engine, ensureBattleRoom, nicknameInput, playerProfile, roomScoreboard, showToast],
+    [engine, ensureBattleRoom, handleCommitNickname, nicknameInput, playerProfile, roomScoreboard, showToast],
   );
 
   const handleStart = useCallback(() => {
@@ -598,6 +621,8 @@ export function App() {
           battleError={battleError}
           playerId={playerProfile.id}
           nickname={nicknameInput}
+          nicknameError={nicknameError}
+          nicknameSaved={nicknameSaved}
           dataRefreshKey={dataRefreshKey}
           fullscreenActive={fullscreenActive}
           fullscreenSupported={fullscreenSupported}

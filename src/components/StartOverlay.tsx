@@ -47,11 +47,13 @@ interface StartOverlayProps {
   battleError: string | null;
   playerId: string;
   nickname: string;
+  nicknameError: string | null;
+  nicknameSaved: boolean;
   dataRefreshKey: number;
   fullscreenActive: boolean;
   fullscreenSupported: boolean;
   onChangeNickname: (nextName: string) => void;
-  onCommitNickname: (nextName: string) => void;
+  onCommitNickname: (nextName: string) => Promise<boolean> | void;
   onToggleFullscreen: () => void;
   onChangeTheme: (themeId: ThemeId) => void;
   onChangeDifficulty: (difficultyId: DifficultyId) => void;
@@ -109,6 +111,8 @@ export function StartOverlay({
   battleError,
   playerId,
   nickname,
+  nicknameError,
+  nicknameSaved,
   dataRefreshKey,
   fullscreenActive,
   fullscreenSupported,
@@ -142,7 +146,6 @@ export function StartOverlay({
   const [recentRecords, setRecentRecords] = useState<GameRecordRow[]>([]);
   const [recipeCounts, setRecipeCounts] = useState<Record<string, number>>({});
   const [loadingTab, setLoadingTab] = useState(false);
-  const [nickSavedFlash, setNickSavedFlash] = useState(false);
   const [dbAvgScore, setDbAvgScore] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -163,9 +166,7 @@ export function StartOverlay({
   }, [config.themeId, config.difficultyId, dataRefreshKey]);
 
   const handleRegisterClick = () => {
-    onCommitNickname(nickname);
-    setNickSavedFlash(true);
-    window.setTimeout(() => setNickSavedFlash(false), 1800);
+    void onCommitNickname(nickname);
   };
 
   const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
@@ -393,34 +394,36 @@ export function StartOverlay({
             {battleError && <div className="battle-error-banner">{battleError}</div>}
 
             {/* 셰프 별명 입력 + [등록] (초청 모드에서 유일하게 입력 가능) */}
-            <div className="lobby-inline-row">
-              <span className="lobby-inline-label">셰프</span>
-              <div className="nickname-row-box">
-                <input
-                  type="text"
-                  className="nickname-input"
-                  value={nickname}
-                  maxLength={16}
-                  placeholder="별명 입력 후 등록 (최대 16자)"
-                  aria-label="셰프 닉네임"
-                  onChange={(e) => onChangeNickname(e.target.value)}
-                  onBlur={(e) => onCommitNickname(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleRegisterClick();
-                      e.currentTarget.blur();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className={`nick-register-btn${nickSavedFlash ? ' saved' : ''}`}
-                  onClick={handleRegisterClick}
-                  title="셰프 별명 등록"
-                >
-                  {nickSavedFlash ? '✓ 완료' : '등록'}
-                </button>
+            <div className="lobby-inline-group">
+              <div className="lobby-inline-row">
+                <span className="lobby-inline-label">셰프</span>
+                <div className="nickname-row-box">
+                  <input
+                    type="text"
+                    className={`nickname-input${nicknameError ? ' error' : ''}`}
+                    value={nickname}
+                    maxLength={16}
+                    placeholder="별명 입력 후 등록 (최대 16자)"
+                    aria-label="셰프 닉네임"
+                    onChange={(e) => onChangeNickname(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleRegisterClick();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
+                    onClick={handleRegisterClick}
+                    title="셰프 별명 중복 확인 후 등록"
+                  >
+                    {nicknameSaved ? '✓ 완료' : '등록'}
+                  </button>
+                </div>
               </div>
+              {nicknameError && <div className="nickname-error-msg">🚫 {nicknameError}</div>}
             </div>
 
             {/* 2:2 / 3:3 팀전일 때만 팀 선택 허용 */}
@@ -459,34 +462,36 @@ export function StartOverlay({
             {battleError && <div className="battle-error-banner">{battleError}</div>}
 
             {/* 0. 셰프 닉네임 1줄 입력 + [등록] 버튼 */}
-            <div className="lobby-inline-row">
-              <span className="lobby-inline-label">셰프</span>
-              <div className="nickname-row-box">
-                <input
-                  type="text"
-                  className="nickname-input"
-                  value={nickname}
-                  maxLength={16}
-                  placeholder="닉네임 입력 (최대 16자)"
-                  aria-label="셰프 닉네임"
-                  onChange={(e) => onChangeNickname(e.target.value)}
-                  onBlur={(e) => onCommitNickname(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleRegisterClick();
-                      e.currentTarget.blur();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className={`nick-register-btn${nickSavedFlash ? ' saved' : ''}`}
-                  onClick={handleRegisterClick}
-                  title="셰프 닉네임 등록"
-                >
-                  {nickSavedFlash ? '✓ 완료' : '등록'}
-                </button>
+            <div className="lobby-inline-group">
+              <div className="lobby-inline-row">
+                <span className="lobby-inline-label">셰프</span>
+                <div className="nickname-row-box">
+                  <input
+                    type="text"
+                    className={`nickname-input${nicknameError ? ' error' : ''}`}
+                    value={nickname}
+                    maxLength={16}
+                    placeholder="닉네임 입력 (최대 16자)"
+                    aria-label="셰프 닉네임"
+                    onChange={(e) => onChangeNickname(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleRegisterClick();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
+                    onClick={handleRegisterClick}
+                    title="셰프 닉네임 중복 확인 후 등록"
+                  >
+                    {nicknameSaved ? '✓ 완료' : '등록'}
+                  </button>
+                </div>
               </div>
+              {nicknameError && <div className="nickname-error-msg">🚫 {nicknameError}</div>}
             </div>
 
             {/* 1. 테마 + 선택사항 같은 줄 */}

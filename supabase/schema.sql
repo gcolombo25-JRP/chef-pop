@@ -184,31 +184,73 @@ create policy "chef_pop_recipe_collection_select"
 grant select on all tables in schema chef_pop to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 7. RPC: 닉네임 저장/갱신
+-- 7. RPC: 닉네임 중복 검사 + 즉시 수정 (과거 기록·대결방까지 일괄 소급 반영)
 -- ----------------------------------------------------------------------------
+drop function if exists chef_pop.upsert_player(uuid, text);
+
 create or replace function chef_pop.upsert_player(
   p_player_id uuid,
   p_nickname text
 )
-returns chef_pop.players
+returns table (
+  ok boolean,
+  nickname text,
+  reason text
+)
 language plpgsql
 security definer
 set search_path = chef_pop, pg_temp
 as $$
 declare
   v_clean_name text;
-  v_player chef_pop.players;
+  v_dup_exists boolean := false;
+  v_current_name text;
 begin
   v_clean_name := left(coalesce(nullif(btrim(p_nickname), ''), '익명 셰프'), 16);
+
+  -- 다른 플레이어가 이미 사용 중인 닉네임인지 검사 (대소문자·앞뒤 공백 무시)
+  if v_clean_name <> '익명 셰프' then
+    select exists(
+      select 1
+      from chef_pop.players p
+      where p.id <> p_player_id
+        and lower(btrim(p.nickname)) = lower(v_clean_name)
+    )
+    into v_dup_exists;
+  end if;
+
+  if v_dup_exists then
+    select p.nickname into v_current_name
+    from chef_pop.players p
+    where p.id = p_player_id;
+
+    return query select false, coalesce(v_current_name, ''), 'DUPLICATE_NICKNAME';
+    return;
+  end if;
 
   insert into chef_pop.players (id, nickname, last_played_at)
   values (p_player_id, v_clean_name, now())
   on conflict (id) do update
     set nickname = excluded.nickname,
-        last_played_at = now()
-  returning * into v_player;
+        last_played_at = now();
 
-  return v_player;
+  -- 기존 플레이 기록 · 대결방 시도 · 방장 표시 이름까지 즉시 소급 반영
+  update chef_pop.game_records
+  set nickname = v_clean_name
+  where player_id = p_player_id
+    and nickname <> v_clean_name;
+
+  update chef_pop.battle_attempts
+  set nickname = v_clean_name
+  where player_id = p_player_id
+    and nickname <> v_clean_name;
+
+  update chef_pop.battle_rooms
+  set host_nickname = v_clean_name
+  where host_player_id = p_player_id
+    and host_nickname <> v_clean_name;
+
+  return query select true, v_clean_name, null::text;
 end;
 $$;
 
