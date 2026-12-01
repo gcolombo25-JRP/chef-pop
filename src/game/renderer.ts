@@ -54,7 +54,53 @@ function drawSparkle(
   ctx.restore();
 }
 
+const BUBBLE_SPRITE_PAD = 3;
+const BUBBLE_SPRITE_SCALE = 2;
+const bubbleSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function getStaticBubbleSprite(themeId: ThemeId, colorId: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${themeId}:${colorId}`;
+  const cached = bubbleSpriteCache.get(key);
+  if (cached) return cached;
+
+  const r = BUBBLE_RADIUS - 1.2;
+  const half = r + BUBBLE_SPRITE_PAD;
+  const dim = Math.ceil(half * 2 * BUBBLE_SPRITE_SCALE);
+  const canvas = document.createElement('canvas');
+  canvas.width = dim;
+  canvas.height = dim;
+  const bctx = canvas.getContext('2d');
+  if (!bctx) return null;
+
+  bctx.setTransform(BUBBLE_SPRITE_SCALE, 0, 0, BUBBLE_SPRITE_SCALE, 0, 0);
+  drawVinylBubbleUncached(bctx, themeId, half, half, colorId, null, 1);
+  bubbleSpriteCache.set(key, canvas);
+  return canvas;
+}
+
 function drawVinylBubble(
+  ctx: CanvasRenderingContext2D,
+  themeId: ThemeId,
+  x: number,
+  y: number,
+  colorId: number,
+  itemType: ItemType | null = null,
+  scale = 1,
+  highlight?: { elapsedTime: number; loadPulse: number; phase: number },
+): void {
+  if (!itemType && !highlight && scale === 1) {
+    const sprite = getStaticBubbleSprite(themeId, colorId);
+    if (sprite) {
+      const half = BUBBLE_RADIUS - 1.2 + BUBBLE_SPRITE_PAD;
+      ctx.drawImage(sprite, x - half, y - half, half * 2, half * 2);
+      return;
+    }
+  }
+  drawVinylBubbleUncached(ctx, themeId, x, y, colorId, itemType, scale, highlight);
+}
+
+function drawVinylBubbleUncached(
   ctx: CanvasRenderingContext2D,
   themeId: ThemeId,
   x: number,

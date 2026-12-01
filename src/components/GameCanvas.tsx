@@ -22,6 +22,16 @@ export function GameCanvas({
 }: GameCanvasProps) {
   const wrapRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isPausedRef = useRef(isPaused);
+  const resumeLoopRef = useRef<(() => void) | null>(null);
+
+  isPausedRef.current = isPaused;
+
+  useEffect(() => {
+    if (!isPaused) {
+      resumeLoopRef.current?.();
+    }
+  }, [isPaused]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -109,6 +119,9 @@ export function GameCanvas({
     let lastTime = performance.now();
 
     const frame = (now: number) => {
+      rafId = 0;
+      if (isPausedRef.current) return;
+
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
@@ -116,13 +129,25 @@ export function GameCanvas({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       engine.render(ctx);
 
+      if (!isPausedRef.current) {
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
+
+    const startLoop = () => {
+      if (rafId !== 0 || isPausedRef.current) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(frame);
     };
 
-    rafId = window.requestAnimationFrame(frame);
+    resumeLoopRef.current = startLoop;
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      resumeLoopRef.current = null;
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
       ro?.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);

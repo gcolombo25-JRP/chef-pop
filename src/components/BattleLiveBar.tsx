@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { BattleSubMode, BattleTeam, PlayMode } from '../game/types';
 import type { BattleRoomScoreboard } from '../lib/supabase';
 
@@ -10,7 +11,7 @@ interface BattleLiveBarProps {
   roomScoreboard: BattleRoomScoreboard | null;
 }
 
-export function BattleLiveBar({
+export const BattleLiveBar = memo(function BattleLiveBar({
   playMode,
   battleSubMode,
   currentScore,
@@ -116,4 +117,4 @@ export function BattleLiveBar({
       </div>
     </div>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { THEMES } from '../game/themes';
 import type { RecipeSnapshot, ThemeId } from '../game/types';
 import { IngredientIcon } from './IngredientIcon';
@@ -13,7 +14,7 @@ interface RecipeBarProps {
   onTogglePause: () => void;
 }
 
-export function RecipeBar({
+export const RecipeBar = memo(function RecipeBar({
   themeId,
   recipe,
   showLobbyBtn,
@@ -101,4 +102,4 @@ export function RecipeBar({
       </div>
     </div>
   );
-}
+});

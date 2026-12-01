@@ -1,11 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BattleLiveBar } from './components/BattleLiveBar';
-import { EndOverlay, type RecordSyncStatus } from './components/EndOverlay';
+import type { RecordSyncStatus } from './components/EndOverlay';
 import { GameCanvas } from './components/GameCanvas';
 import { HudBottom } from './components/HudBottom';
 import { HudTop } from './components/HudTop';
 import { RecipeBar } from './components/RecipeBar';
 import { StartOverlay } from './components/StartOverlay';
+
+const EndOverlay = lazy(() =>
+  import('./components/EndOverlay').then((m) => ({ default: m.EndOverlay })),
+);
 
 const KakaoCardModal = lazy(() =>
   import('./components/KakaoCardModal').then((m) => ({ default: m.KakaoCardModal })),
@@ -694,18 +698,20 @@ export function App() {
           <HudBottom gaugePct={hud.gaugePct} items={hud.items} onUseItem={handleUseItem} />
 
           {hud.state === 'ended' && hud.endSummary && (
-            <EndOverlay
-              summary={hud.endSummary}
-              playerId={playerProfile.id}
-              syncStatus={syncStatus}
-              syncResult={syncResult}
-              roomScoreboard={roomScoreboard}
-              seedRankings={seedRankings}
-              onRestart={handleRestart}
-              onExit={handleExitGame}
-              onOpenCard={handleOpenEndCard}
-              onOpenLeaderboard={() => setLeaderboardOpen(true)}
-            />
+            <Suspense fallback={null}>
+              <EndOverlay
+                summary={hud.endSummary}
+                playerId={playerProfile.id}
+                syncStatus={syncStatus}
+                syncResult={syncResult}
+                roomScoreboard={roomScoreboard}
+                seedRankings={seedRankings}
+                onRestart={handleRestart}
+                onExit={handleExitGame}
+                onOpenCard={handleOpenEndCard}
+                onOpenLeaderboard={() => setLeaderboardOpen(true)}
+              />
+            </Suspense>
           )}
         </>
       )}

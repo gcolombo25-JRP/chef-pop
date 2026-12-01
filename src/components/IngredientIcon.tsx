@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { drawIngredient } from '../game/ingredientsArt';
 import type { IngredientKind } from '../game/types';
 
@@ -7,7 +7,10 @@ interface IngredientIconProps {
   size?: number;
 }
 
-export function IngredientIcon({ kind, size = 18 }: IngredientIconProps) {
+export const IngredientIcon = memo(function IngredientIcon({
+  kind,
+  size = 18,
+}: IngredientIconProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -36,4 +39,4 @@ export function IngredientIcon({ kind, size = 18 }: IngredientIconProps) {
       aria-hidden="true"
     />
   );
-}
+});

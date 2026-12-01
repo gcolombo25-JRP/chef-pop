@@ -2,8 +2,50 @@ import type { IngredientKind } from './types';
 
 /**
  * 3개 테마 × 8종 = 총 24가지 음식/과일/칵테일 재료 벡터 일러스트
+ * 오프스크린 캔버스 스프라이트 캐싱으로 매 프레임 벡터/그라데이션 재계산 방지
  */
+const SPRITE_PAD_RATIO = 1.35;
+const SPRITE_BASE_SIZE = 36;
+const SPRITE_PIXEL_RATIO = 2;
+const ingredientSpriteCache = new Map<IngredientKind, HTMLCanvasElement>();
+
+function getIngredientSprite(kind: IngredientKind): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const cached = ingredientSpriteCache.get(kind);
+  if (cached) return cached;
+
+  const halfLogical = SPRITE_BASE_SIZE * SPRITE_PAD_RATIO;
+  const dim = Math.ceil(halfLogical * 2 * SPRITE_PIXEL_RATIO);
+  const canvas = document.createElement('canvas');
+  canvas.width = dim;
+  canvas.height = dim;
+  const sctx = canvas.getContext('2d');
+  if (!sctx) return null;
+
+  sctx.setTransform(SPRITE_PIXEL_RATIO, 0, 0, SPRITE_PIXEL_RATIO, 0, 0);
+  sctx.translate(halfLogical, halfLogical);
+  drawIngredientUncached(sctx, kind, SPRITE_BASE_SIZE);
+  ingredientSpriteCache.set(kind, canvas);
+  return canvas;
+}
+
 export function drawIngredient(
+  ctx: CanvasRenderingContext2D,
+  kind: IngredientKind,
+  size: number,
+): void {
+  if (size <= SPRITE_BASE_SIZE * 1.5) {
+    const sprite = getIngredientSprite(kind);
+    if (sprite) {
+      const half = size * SPRITE_PAD_RATIO;
+      ctx.drawImage(sprite, -half, -half, half * 2, half * 2);
+      return;
+    }
+  }
+  drawIngredientUncached(ctx, kind, size);
+}
+
+function drawIngredientUncached(
   ctx: CanvasRenderingContext2D,
   kind: IngredientKind,
   size: number,
