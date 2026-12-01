@@ -125,9 +125,13 @@ export function GameCanvas({
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      engine.update(dt);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      engine.render(ctx);
+      try {
+        engine.update(dt);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        engine.render(ctx);
+      } catch (err) {
+        console.error('[ChefPop] Frame loop error:', err);
+      }
 
       if (!isPausedRef.current) {
         rafId = window.requestAnimationFrame(frame);

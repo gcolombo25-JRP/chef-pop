@@ -945,53 +945,34 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
   bctx.fillStyle = botGlow;
   bctx.fillRect(0, height - 240, CANVAS_WIDTH, 240);
 
-  // 테마별 상단 · 하단 주방/매장 배경 + 중앙 은은한 워터마크 (구슬 가독성 유지)
+  // 테마별 상단 · 하단 주방/매장 배경 + 중앙 워터마크 (어두운 화면에서도 선명히 보이도록 명도·대비 보강)
   bctx.save();
   const counterTopY = height - 92;
-  const wmY = Math.round(height * 0.58);
+  const wmY = Math.round(height * 0.62);
 
   if (themeId === 'banchan') {
-    // 상단 주방 타일 벽면
-    bctx.strokeStyle = 'rgba(255, 224, 178, 0.08)';
+    // 상단·측면 주방 타일 벽면
+    bctx.strokeStyle = 'rgba(255, 224, 178, 0.14)';
     bctx.lineWidth = 1;
     for (let x = 0; x <= CANVAS_WIDTH; x += 40) {
       bctx.beginPath();
       bctx.moveTo(x, 0);
-      bctx.lineTo(x, 140);
+      bctx.lineTo(x, 180);
       bctx.stroke();
     }
-    for (let y = 0; y <= 140; y += 28) {
+    for (let y = 0; y <= 180; y += 30) {
       bctx.beginPath();
       bctx.moveTo(0, y);
       bctx.lineTo(CANVAS_WIDTH, y);
       bctx.stroke();
     }
-    // 상단 레인지 후드 & 조리도구 걸이(국자/뒤집개/프라이팬 실루엣)
-    bctx.fillStyle = 'rgba(255, 190, 120, 0.08)';
-    bctx.fillRect(0, 0, CANVAS_WIDTH, 18);
-    bctx.fillStyle = 'rgba(255, 210, 160, 0.1)';
-    bctx.fillRect(16, 36, CANVAS_WIDTH - 32, 3);
-    bctx.strokeStyle = 'rgba(255, 210, 160, 0.1)';
-    bctx.lineWidth = 2.5;
-    // 국자 · 뒤집개 · 프라이팬
-    bctx.beginPath();
-    bctx.moveTo(64, 39);
-    bctx.lineTo(64, 72);
-    bctx.arc(64, 80, 8, 0, Math.PI, false);
-    bctx.moveTo(116, 39);
-    bctx.lineTo(116, 68);
-    bctx.rect(108, 68, 16, 18);
-    bctx.moveTo(324, 39);
-    bctx.lineTo(324, 62);
-    bctx.arc(324, 80, 18, 0, Math.PI * 2);
-    bctx.stroke();
 
     // 중앙 주방 워터마크: 셰프 모자 + 도마/전골 실루엣
     bctx.save();
     bctx.translate(CANVAS_WIDTH / 2, wmY);
-    bctx.strokeStyle = 'rgba(255, 208, 150, 0.1)';
-    bctx.fillStyle = 'rgba(255, 208, 150, 0.045)';
-    bctx.lineWidth = 2.4;
+    bctx.strokeStyle = 'rgba(255, 214, 160, 0.24)';
+    bctx.fillStyle = 'rgba(255, 196, 130, 0.09)';
+    bctx.lineWidth = 2.6;
     // 셰프 모자
     bctx.beginPath();
     bctx.arc(-28, -28, 20, Math.PI * 0.75, Math.PI * 1.9);
@@ -1008,35 +989,28 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
     bctx.stroke();
     // 하단 쟁반/도마 곡선
     bctx.beginPath();
-    bctx.roundRect(-62, 16, 124, 22, 11);
+    bctx.roundRect(-64, 16, 128, 22, 11);
+    bctx.fill();
     bctx.stroke();
-    bctx.font = '800 11px sans-serif';
+    bctx.font = '900 12px sans-serif';
     bctx.textAlign = 'center';
-    bctx.fillStyle = 'rgba(255, 210, 160, 0.13)';
-    bctx.fillText('CHEF KITCHEN', 0, 52);
+    bctx.fillStyle = 'rgba(255, 220, 175, 0.3)';
+    bctx.fillText('CHEF KITCHEN', 0, 54);
     bctx.restore();
 
     // 하단 따뜻한 나무 조리대 카운터
     const woodGrad = bctx.createLinearGradient(0, counterTopY, 0, height);
-    woodGrad.addColorStop(0, 'rgba(130, 74, 42, 0.34)');
-    woodGrad.addColorStop(0.18, 'rgba(84, 46, 28, 0.44)');
-    woodGrad.addColorStop(1, 'rgba(34, 20, 16, 0.65)');
+    woodGrad.addColorStop(0, 'rgba(155, 88, 48, 0.56)');
+    woodGrad.addColorStop(0.2, 'rgba(104, 56, 32, 0.62)');
+    woodGrad.addColorStop(1, 'rgba(42, 22, 14, 0.82)');
     bctx.fillStyle = woodGrad;
     bctx.fillRect(0, counterTopY, CANVAS_WIDTH, height - counterTopY);
 
-    bctx.fillStyle = 'rgba(255, 186, 120, 0.2)';
-    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2);
+    bctx.fillStyle = 'rgba(255, 198, 135, 0.38)';
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2.5);
   } else if (themeId === 'tanghulu') {
-    // 상단 캔디숍 어닝(줄무늬 차양)
-    const stripeW = 36;
-    for (let i = 0; i * stripeW < CANVAS_WIDTH; i++) {
-      bctx.fillStyle = i % 2 === 0 ? 'rgba(255, 92, 162, 0.16)' : 'rgba(255, 230, 242, 0.09)';
-      bctx.beginPath();
-      bctx.roundRect(i * stripeW, 0, stripeW, 38, [0, 0, 12, 12]);
-      bctx.fill();
-    }
-    // 은은한 사선 캔디 패턴
-    bctx.fillStyle = 'rgba(255, 190, 220, 0.04)';
+    // 은은한 사선 캔디숍 배경 패턴
+    bctx.fillStyle = 'rgba(255, 180, 220, 0.08)';
     for (let i = -height; i < CANVAS_WIDTH + height; i += 64) {
       bctx.beginPath();
       bctx.moveTo(i, 0);
@@ -1050,20 +1024,17 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
     // 중앙 탕후루 견본함(유리 진열 케이스 + 꼬치 3종) 워터마크
     bctx.save();
     bctx.translate(CANVAS_WIDTH / 2, wmY);
-    bctx.strokeStyle = 'rgba(255, 175, 220, 0.13)';
-    bctx.fillStyle = 'rgba(255, 160, 210, 0.045)';
-    bctx.lineWidth = 2.2;
-    // 아치형 유리 견본함
+    bctx.strokeStyle = 'rgba(255, 180, 225, 0.28)';
+    bctx.fillStyle = 'rgba(255, 150, 210, 0.1)';
+    bctx.lineWidth = 2.4;
     bctx.beginPath();
-    bctx.roundRect(-72, -46, 144, 88, [26, 26, 8, 8]);
+    bctx.roundRect(-74, -46, 148, 88, [26, 26, 8, 8]);
     bctx.fill();
     bctx.stroke();
-    // 진열대 받침선
     bctx.beginPath();
-    bctx.moveTo(-64, 24);
-    bctx.lineTo(64, 24);
+    bctx.moveTo(-66, 24);
+    bctx.lineTo(66, 24);
     bctx.stroke();
-    // 견본함 안 탕후루 꼬치 3개
     for (const sx of [-36, 0, 36]) {
       bctx.beginPath();
       bctx.moveTo(sx, -28);
@@ -1076,44 +1047,35 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
         bctx.stroke();
       }
     }
-    bctx.font = '800 11px sans-serif';
+    bctx.font = '900 12px sans-serif';
     bctx.textAlign = 'center';
-    bctx.fillStyle = 'rgba(255, 190, 225, 0.14)';
+    bctx.fillStyle = 'rgba(255, 200, 232, 0.34)';
     bctx.fillText('TANGHULU SHOWCASE', 0, 56);
     bctx.restore();
 
     // 하단 파스텔 진열대
     const shopGrad = bctx.createLinearGradient(0, counterTopY, 0, height);
-    shopGrad.addColorStop(0, 'rgba(148, 62, 120, 0.32)');
-    shopGrad.addColorStop(1, 'rgba(42, 18, 48, 0.62)');
+    shopGrad.addColorStop(0, 'rgba(168, 72, 136, 0.52)');
+    shopGrad.addColorStop(1, 'rgba(54, 22, 62, 0.8)');
     bctx.fillStyle = shopGrad;
     bctx.fillRect(0, counterTopY, CANVAS_WIDTH, height - counterTopY);
-    bctx.fillStyle = 'rgba(255, 160, 210, 0.24)';
-    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2);
+    bctx.fillStyle = 'rgba(255, 175, 220, 0.4)';
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2.5);
   } else {
-    // 상단 네온 바 선반 & 진열된 양주병 실루엣
-    bctx.strokeStyle = 'rgba(0, 229, 255, 0.13)';
-    bctx.fillStyle = 'rgba(0, 229, 255, 0.08)';
-    bctx.lineWidth = 1.8;
-    bctx.fillRect(24, 54, CANVAS_WIDTH - 48, 3);
-    for (const bx of [54, 92, 134, 268, 310, 348]) {
-      bctx.beginPath();
-      bctx.rect(bx - 7, 26, 14, 28);
-      bctx.rect(bx - 3, 14, 6, 12);
-      bctx.stroke();
-    }
+    // 중앙 네온 아치 + 바텐더 워터마크: 셰이커 + 마티니 칵테일 잔
+    bctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+    bctx.lineWidth = 1.6;
     for (let r = 90; r <= 270; r += 90) {
       bctx.beginPath();
       bctx.arc(CANVAS_WIDTH / 2, height - 46, r, Math.PI, Math.PI * 2);
       bctx.stroke();
     }
 
-    // 중앙 바텐더 워터마크: 셰이커 + 마티니 칵테일 잔
     bctx.save();
     bctx.translate(CANVAS_WIDTH / 2, wmY);
-    bctx.strokeStyle = 'rgba(0, 229, 255, 0.13)';
-    bctx.fillStyle = 'rgba(0, 229, 255, 0.045)';
-    bctx.lineWidth = 2.2;
+    bctx.strokeStyle = 'rgba(0, 229, 255, 0.28)';
+    bctx.fillStyle = 'rgba(0, 229, 255, 0.1)';
+    bctx.lineWidth = 2.4;
     // 왼쪽 칵테일 셰이커
     bctx.beginPath();
     bctx.moveTo(-48, -14);
@@ -1147,20 +1109,20 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
     bctx.beginPath();
     bctx.arc(52, -24, 9, -Math.PI * 0.9, Math.PI * 0.35);
     bctx.stroke();
-    bctx.font = '800 11px sans-serif';
+    bctx.font = '900 12px sans-serif';
     bctx.textAlign = 'center';
-    bctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+    bctx.fillStyle = 'rgba(110, 240, 255, 0.34)';
     bctx.fillText('BARTENDER LOUNGE', 0, 52);
     bctx.restore();
 
     // 하단 바 카운터
     const barGrad = bctx.createLinearGradient(0, counterTopY, 0, height);
-    barGrad.addColorStop(0, 'rgba(18, 52, 92, 0.36)');
-    barGrad.addColorStop(1, 'rgba(8, 16, 36, 0.68)');
+    barGrad.addColorStop(0, 'rgba(22, 68, 120, 0.56)');
+    barGrad.addColorStop(1, 'rgba(10, 22, 48, 0.84)');
     bctx.fillStyle = barGrad;
     bctx.fillRect(0, counterTopY, CANVAS_WIDTH, height - counterTopY);
-    bctx.fillStyle = 'rgba(0, 229, 255, 0.24)';
-    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2);
+    bctx.fillStyle = 'rgba(0, 229, 255, 0.38)';
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2.5);
   }
   bctx.restore();
 
