@@ -2,6 +2,9 @@ import {
   BUBBLE_RADIUS,
   CANVAS_WIDTH,
   CRITICAL_TIME_SEC,
+  ITEM_SLOT_0_X,
+  ITEM_SLOT_1_X,
+  ITEM_SLOT_RADIUS,
   LAUNCHER_X,
   POT_HEIGHT,
   POT_WIDTH,
@@ -515,13 +518,18 @@ function drawVesselFront(
 }
 
 function drawAimLine(ctx: CanvasRenderingContext2D, scene: RenderScene, launcherY: number): void {
-  if (!scene.isAiming || scene.projectile) return;
+  if (!scene.isPlaying || scene.projectile) return;
 
   ctx.save();
+  const active = scene.isAiming;
   ctx.strokeStyle = scene.feverActive
-    ? 'rgba(255, 46, 147, 0.85)'
-    : 'rgba(255, 255, 255, 0.55)';
-  ctx.lineWidth = 3;
+    ? active
+      ? 'rgba(255, 46, 147, 0.9)'
+      : 'rgba(255, 46, 147, 0.52)'
+    : active
+      ? 'rgba(0, 229, 255, 0.85)'
+      : 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = active ? 3.2 : 2.4;
   ctx.setLineDash([6, 8]);
   ctx.beginPath();
 
@@ -558,6 +566,17 @@ function drawAimLine(ctx: CanvasRenderingContext2D, scene: RenderScene, launcher
 
   ctx.lineTo(x, y);
   ctx.stroke();
+
+  // 조준선 끝점 표적 도트
+  ctx.setLineDash([]);
+  ctx.fillStyle = scene.feverActive
+    ? 'rgba(255, 133, 192, 0.9)'
+    : active
+      ? 'rgba(0, 229, 255, 0.95)'
+      : 'rgba(255, 255, 255, 0.55)';
+  ctx.beginPath();
+  ctx.arc(x, y, active ? 4.5 : 3.2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -868,6 +887,287 @@ function drawServingTray(
   ctx.restore();
 }
 
+const backdropCache = new Map<string, HTMLCanvasElement>();
+
+function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${themeId}:${height}`;
+  const cached = backdropCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = CANVAS_WIDTH;
+  canvas.height = height;
+  const bctx = canvas.getContext('2d');
+  if (!bctx) return null;
+
+  const bgGrad = bctx.createLinearGradient(0, 0, 0, height);
+  if (themeId === 'banchan') {
+    bgGrad.addColorStop(0, '#121629');
+    bgGrad.addColorStop(0.55, '#0e1326');
+    bgGrad.addColorStop(1, '#1b1422');
+  } else if (themeId === 'tanghulu') {
+    bgGrad.addColorStop(0, '#19122b');
+    bgGrad.addColorStop(0.55, '#131126');
+    bgGrad.addColorStop(1, '#23132b');
+  } else {
+    bgGrad.addColorStop(0, '#0b1429');
+    bgGrad.addColorStop(0.55, '#091124');
+    bgGrad.addColorStop(1, '#101836');
+  }
+  bctx.fillStyle = bgGrad;
+  bctx.fillRect(0, 0, CANVAS_WIDTH, height);
+
+  // 은은한 테마별 엠비언트 글로우
+  const topGlow = bctx.createRadialGradient(CANVAS_WIDTH * 0.5, 40, 10, CANVAS_WIDTH * 0.5, 40, 240);
+  topGlow.addColorStop(
+    0,
+    themeId === 'banchan'
+      ? 'rgba(255, 146, 43, 0.11)'
+      : themeId === 'tanghulu'
+        ? 'rgba(255, 77, 148, 0.12)'
+        : 'rgba(0, 229, 255, 0.11)',
+  );
+  topGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  bctx.fillStyle = topGlow;
+  bctx.fillRect(0, 0, CANVAS_WIDTH, 280);
+
+  const botGlow = bctx.createRadialGradient(LAUNCHER_X, height - 46, 12, LAUNCHER_X, height - 46, 200);
+  botGlow.addColorStop(
+    0,
+    themeId === 'banchan'
+      ? 'rgba(255, 107, 43, 0.12)'
+      : themeId === 'tanghulu'
+        ? 'rgba(255, 128, 171, 0.12)'
+        : 'rgba(181, 55, 255, 0.12)',
+  );
+  botGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  bctx.fillStyle = botGlow;
+  bctx.fillRect(0, height - 240, CANVAS_WIDTH, 240);
+
+  // 테마별 상단 · 하단 주방/매장 배경 + 중앙 은은한 워터마크 (구슬 가독성 유지)
+  bctx.save();
+  const counterTopY = height - 92;
+  const wmY = Math.round(height * 0.58);
+
+  if (themeId === 'banchan') {
+    // 상단 주방 타일 벽면
+    bctx.strokeStyle = 'rgba(255, 224, 178, 0.08)';
+    bctx.lineWidth = 1;
+    for (let x = 0; x <= CANVAS_WIDTH; x += 40) {
+      bctx.beginPath();
+      bctx.moveTo(x, 0);
+      bctx.lineTo(x, 140);
+      bctx.stroke();
+    }
+    for (let y = 0; y <= 140; y += 28) {
+      bctx.beginPath();
+      bctx.moveTo(0, y);
+      bctx.lineTo(CANVAS_WIDTH, y);
+      bctx.stroke();
+    }
+    // 상단 레인지 후드 & 조리도구 걸이(국자/뒤집개/프라이팬 실루엣)
+    bctx.fillStyle = 'rgba(255, 190, 120, 0.08)';
+    bctx.fillRect(0, 0, CANVAS_WIDTH, 18);
+    bctx.fillStyle = 'rgba(255, 210, 160, 0.1)';
+    bctx.fillRect(16, 36, CANVAS_WIDTH - 32, 3);
+    bctx.strokeStyle = 'rgba(255, 210, 160, 0.1)';
+    bctx.lineWidth = 2.5;
+    // 국자 · 뒤집개 · 프라이팬
+    bctx.beginPath();
+    bctx.moveTo(64, 39);
+    bctx.lineTo(64, 72);
+    bctx.arc(64, 80, 8, 0, Math.PI, false);
+    bctx.moveTo(116, 39);
+    bctx.lineTo(116, 68);
+    bctx.rect(108, 68, 16, 18);
+    bctx.moveTo(324, 39);
+    bctx.lineTo(324, 62);
+    bctx.arc(324, 80, 18, 0, Math.PI * 2);
+    bctx.stroke();
+
+    // 중앙 주방 워터마크: 셰프 모자 + 도마/전골 실루엣
+    bctx.save();
+    bctx.translate(CANVAS_WIDTH / 2, wmY);
+    bctx.strokeStyle = 'rgba(255, 208, 150, 0.1)';
+    bctx.fillStyle = 'rgba(255, 208, 150, 0.045)';
+    bctx.lineWidth = 2.4;
+    // 셰프 모자
+    bctx.beginPath();
+    bctx.arc(-28, -28, 20, Math.PI * 0.75, Math.PI * 1.9);
+    bctx.arc(0, -38, 24, Math.PI * 1.05, Math.PI * 1.95);
+    bctx.arc(28, -28, 20, Math.PI * 1.1, Math.PI * 0.25);
+    bctx.lineTo(28, 6);
+    bctx.lineTo(-28, 6);
+    bctx.closePath();
+    bctx.fill();
+    bctx.stroke();
+    bctx.beginPath();
+    bctx.moveTo(-28, -4);
+    bctx.lineTo(28, -4);
+    bctx.stroke();
+    // 하단 쟁반/도마 곡선
+    bctx.beginPath();
+    bctx.roundRect(-62, 16, 124, 22, 11);
+    bctx.stroke();
+    bctx.font = '800 11px sans-serif';
+    bctx.textAlign = 'center';
+    bctx.fillStyle = 'rgba(255, 210, 160, 0.13)';
+    bctx.fillText('CHEF KITCHEN', 0, 52);
+    bctx.restore();
+
+    // 하단 따뜻한 나무 조리대 카운터
+    const woodGrad = bctx.createLinearGradient(0, counterTopY, 0, height);
+    woodGrad.addColorStop(0, 'rgba(130, 74, 42, 0.34)');
+    woodGrad.addColorStop(0.18, 'rgba(84, 46, 28, 0.44)');
+    woodGrad.addColorStop(1, 'rgba(34, 20, 16, 0.65)');
+    bctx.fillStyle = woodGrad;
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, height - counterTopY);
+
+    bctx.fillStyle = 'rgba(255, 186, 120, 0.2)';
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2);
+  } else if (themeId === 'tanghulu') {
+    // 상단 캔디숍 어닝(줄무늬 차양)
+    const stripeW = 36;
+    for (let i = 0; i * stripeW < CANVAS_WIDTH; i++) {
+      bctx.fillStyle = i % 2 === 0 ? 'rgba(255, 92, 162, 0.16)' : 'rgba(255, 230, 242, 0.09)';
+      bctx.beginPath();
+      bctx.roundRect(i * stripeW, 0, stripeW, 38, [0, 0, 12, 12]);
+      bctx.fill();
+    }
+    // 은은한 사선 캔디 패턴
+    bctx.fillStyle = 'rgba(255, 190, 220, 0.04)';
+    for (let i = -height; i < CANVAS_WIDTH + height; i += 64) {
+      bctx.beginPath();
+      bctx.moveTo(i, 0);
+      bctx.lineTo(i + 22, 0);
+      bctx.lineTo(i + 22 - height * 0.45, height);
+      bctx.lineTo(i - height * 0.45, height);
+      bctx.closePath();
+      bctx.fill();
+    }
+
+    // 중앙 탕후루 견본함(유리 진열 케이스 + 꼬치 3종) 워터마크
+    bctx.save();
+    bctx.translate(CANVAS_WIDTH / 2, wmY);
+    bctx.strokeStyle = 'rgba(255, 175, 220, 0.13)';
+    bctx.fillStyle = 'rgba(255, 160, 210, 0.045)';
+    bctx.lineWidth = 2.2;
+    // 아치형 유리 견본함
+    bctx.beginPath();
+    bctx.roundRect(-72, -46, 144, 88, [26, 26, 8, 8]);
+    bctx.fill();
+    bctx.stroke();
+    // 진열대 받침선
+    bctx.beginPath();
+    bctx.moveTo(-64, 24);
+    bctx.lineTo(64, 24);
+    bctx.stroke();
+    // 견본함 안 탕후루 꼬치 3개
+    for (const sx of [-36, 0, 36]) {
+      bctx.beginPath();
+      bctx.moveTo(sx, -28);
+      bctx.lineTo(sx, 24);
+      bctx.stroke();
+      for (const sy of [-22, -8, 6]) {
+        bctx.beginPath();
+        bctx.arc(sx, sy, 7, 0, Math.PI * 2);
+        bctx.fill();
+        bctx.stroke();
+      }
+    }
+    bctx.font = '800 11px sans-serif';
+    bctx.textAlign = 'center';
+    bctx.fillStyle = 'rgba(255, 190, 225, 0.14)';
+    bctx.fillText('TANGHULU SHOWCASE', 0, 56);
+    bctx.restore();
+
+    // 하단 파스텔 진열대
+    const shopGrad = bctx.createLinearGradient(0, counterTopY, 0, height);
+    shopGrad.addColorStop(0, 'rgba(148, 62, 120, 0.32)');
+    shopGrad.addColorStop(1, 'rgba(42, 18, 48, 0.62)');
+    bctx.fillStyle = shopGrad;
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, height - counterTopY);
+    bctx.fillStyle = 'rgba(255, 160, 210, 0.24)';
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2);
+  } else {
+    // 상단 네온 바 선반 & 진열된 양주병 실루엣
+    bctx.strokeStyle = 'rgba(0, 229, 255, 0.13)';
+    bctx.fillStyle = 'rgba(0, 229, 255, 0.08)';
+    bctx.lineWidth = 1.8;
+    bctx.fillRect(24, 54, CANVAS_WIDTH - 48, 3);
+    for (const bx of [54, 92, 134, 268, 310, 348]) {
+      bctx.beginPath();
+      bctx.rect(bx - 7, 26, 14, 28);
+      bctx.rect(bx - 3, 14, 6, 12);
+      bctx.stroke();
+    }
+    for (let r = 90; r <= 270; r += 90) {
+      bctx.beginPath();
+      bctx.arc(CANVAS_WIDTH / 2, height - 46, r, Math.PI, Math.PI * 2);
+      bctx.stroke();
+    }
+
+    // 중앙 바텐더 워터마크: 셰이커 + 마티니 칵테일 잔
+    bctx.save();
+    bctx.translate(CANVAS_WIDTH / 2, wmY);
+    bctx.strokeStyle = 'rgba(0, 229, 255, 0.13)';
+    bctx.fillStyle = 'rgba(0, 229, 255, 0.045)';
+    bctx.lineWidth = 2.2;
+    // 왼쪽 칵테일 셰이커
+    bctx.beginPath();
+    bctx.moveTo(-48, -14);
+    bctx.lineTo(-20, -14);
+    bctx.lineTo(-24, 32);
+    bctx.lineTo(-44, 32);
+    bctx.closePath();
+    bctx.fill();
+    bctx.stroke();
+    bctx.beginPath();
+    bctx.moveTo(-46, -14);
+    bctx.lineTo(-40, -28);
+    bctx.lineTo(-28, -28);
+    bctx.lineTo(-22, -14);
+    bctx.rect(-38, -36, 8, 8);
+    bctx.stroke();
+    // 오른쪽 마티니 잔 + 레몬 슬라이스
+    bctx.beginPath();
+    bctx.moveTo(6, -24);
+    bctx.lineTo(54, -24);
+    bctx.lineTo(30, 6);
+    bctx.closePath();
+    bctx.fill();
+    bctx.stroke();
+    bctx.beginPath();
+    bctx.moveTo(30, 6);
+    bctx.lineTo(30, 32);
+    bctx.moveTo(14, 32);
+    bctx.lineTo(46, 32);
+    bctx.stroke();
+    bctx.beginPath();
+    bctx.arc(52, -24, 9, -Math.PI * 0.9, Math.PI * 0.35);
+    bctx.stroke();
+    bctx.font = '800 11px sans-serif';
+    bctx.textAlign = 'center';
+    bctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+    bctx.fillText('BARTENDER LOUNGE', 0, 52);
+    bctx.restore();
+
+    // 하단 바 카운터
+    const barGrad = bctx.createLinearGradient(0, counterTopY, 0, height);
+    barGrad.addColorStop(0, 'rgba(18, 52, 92, 0.36)');
+    barGrad.addColorStop(1, 'rgba(8, 16, 36, 0.68)');
+    bctx.fillStyle = barGrad;
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, height - counterTopY);
+    bctx.fillStyle = 'rgba(0, 229, 255, 0.24)';
+    bctx.fillRect(0, counterTopY, CANVAS_WIDTH, 2);
+  }
+  bctx.restore();
+
+  backdropCache.set(key, canvas);
+  return canvas;
+}
+
 export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
   const H = scene.canvasHeight;
   const launcherY = H - 46;
@@ -884,12 +1184,30 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
+  const backdrop = getBoardBackdropSprite(scene.themeId, H);
+  if (backdrop) {
+    ctx.drawImage(backdrop, 0, 0);
+  }
+
   drawUrgencyBackdrop(ctx, scene);
 
-  // 천장 막대
+  // 천장 막대 (하강 시 셔터 빗금 + 네온 엣지)
   if (scene.ceilingY > 0) {
-    ctx.fillStyle = 'rgba(255, 46, 147, 0.15)';
+    ctx.save();
+    ctx.fillStyle = 'rgba(22, 14, 38, 0.85)';
     ctx.fillRect(0, 0, CANVAS_WIDTH, scene.ceilingY);
+    ctx.beginPath();
+    ctx.rect(0, 0, CANVAS_WIDTH, scene.ceilingY);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 46, 147, 0.22)';
+    ctx.lineWidth = 6;
+    for (let sx = -scene.ceilingY; sx < CANVAS_WIDTH + scene.ceilingY; sx += 22) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + scene.ceilingY, scene.ceilingY);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   ctx.strokeStyle = '#ff2e93';
   ctx.lineWidth = 3;
@@ -898,15 +1216,29 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.lineTo(CANVAS_WIDTH, scene.ceilingY);
   ctx.stroke();
 
-  // 데드라인
+  // 데드라인 (양끝 경고 마커 + 은은한 점선)
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 59, 92, 0.45)';
+  ctx.strokeStyle = 'rgba(255, 59, 92, 0.48)';
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 6]);
   ctx.beginPath();
-  ctx.moveTo(0, deadlineY);
-  ctx.lineTo(CANVAS_WIDTH, deadlineY);
+  ctx.moveTo(10, deadlineY);
+  ctx.lineTo(CANVAS_WIDTH - 10, deadlineY);
   ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255, 59, 92, 0.72)';
+  ctx.beginPath();
+  ctx.moveTo(0, deadlineY - 5);
+  ctx.lineTo(9, deadlineY);
+  ctx.lineTo(0, deadlineY + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(CANVAS_WIDTH, deadlineY - 5);
+  ctx.lineTo(CANVAS_WIDTH - 9, deadlineY);
+  ctx.lineTo(CANVAS_WIDTH, deadlineY + 5);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 
   // 그리드 구슬
@@ -954,20 +1286,37 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.arc(LAUNCHER_X, launcherY, 40, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = scene.feverActive ? 'rgba(255, 46, 147, 0.85)' : 'rgba(0, 229, 255, 0.78)';
+  // 회전하는 조준 다이얼 링 + 발사 방향 포인터
+  ctx.save();
+  ctx.translate(LAUNCHER_X, launcherY);
+  ctx.rotate(scene.aimAngle + Math.PI / 2);
+
+  ctx.strokeStyle = scene.feverActive ? 'rgba(255, 46, 147, 0.88)' : 'rgba(0, 229, 255, 0.82)';
   ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.arc(LAUNCHER_X, launcherY, 33, 0, Math.PI * 2);
+  ctx.arc(0, 0, 33, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 위쪽 방향 발사 화살표
+  // 아케이드 조준 눈금 4방향
+  ctx.strokeStyle = scene.feverActive ? 'rgba(255, 133, 192, 0.55)' : 'rgba(130, 248, 255, 0.5)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 29, Math.sin(a) * 29);
+    ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36);
+    ctx.stroke();
+  }
+
+  // 조준 방향 발사 화살표
   ctx.fillStyle = scene.feverActive ? '#ff85c0' : '#00e5ff';
   ctx.beginPath();
-  ctx.moveTo(LAUNCHER_X, launcherY - 41);
-  ctx.lineTo(LAUNCHER_X - 7, launcherY - 32);
-  ctx.lineTo(LAUNCHER_X + 7, launcherY - 32);
+  ctx.moveTo(0, -43);
+  ctx.lineTo(-7.5, -33);
+  ctx.lineTo(7.5, -33);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
   ctx.restore();
 
   if (scene.currentBall && !scene.projectile) {
@@ -989,15 +1338,15 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.fillText('▲ 현재 볼', LAUNCHER_X, launcherY + 37);
   ctx.restore();
 
-  // 왼쪽 대기(교체) 볼 — 발사 볼과 멀리 떨어뜨리고 점선 박스 + '🔄 교체'로 명확히 구분
+  // 왼쪽 대기(교체) 볼 — 발사 볼과 구분되는 점선 원 + '🔄 교체'
   if (scene.nextBall) {
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 48, 0.72)';
-    ctx.strokeStyle = 'rgba(255, 212, 59, 0.55)';
+    ctx.fillStyle = 'rgba(15, 23, 48, 0.78)';
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.62)';
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.arc(SWAP_PREVIEW_X, swapPreviewY - 2, 23, 0, Math.PI * 2);
+    ctx.arc(SWAP_PREVIEW_X, swapPreviewY - 2, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
@@ -1010,16 +1359,83 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       swapPreviewY - 2,
       scene.nextBall.color,
       scene.nextBall.itemType,
-      0.62,
+      0.55,
     );
     ctx.save();
     ctx.fillStyle = '#ffe066';
-    ctx.font = '900 13px sans-serif';
+    ctx.font = '900 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('🔄 교체', SWAP_PREVIEW_X, swapPreviewY + 30);
+    ctx.fillText('🔄 교체', SWAP_PREVIEW_X, swapPreviewY + 29);
     ctx.restore();
   }
+
+  // 골프공 자동 배출기(아이템 그릇 2칸) — 교체 볼과 발사대 사이에 배치, 터치 즉시 장전
+  const dispenserXs = [ITEM_SLOT_0_X, ITEM_SLOT_1_X] as const;
+  ctx.save();
+  // 배출기 레일 베이스 (트레이 → 발사대 방향)
+  ctx.fillStyle = 'rgba(12, 18, 38, 0.84)';
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(ITEM_SLOT_0_X - 24, swapPreviewY - 25, 92, 46, 23);
+  ctx.fill();
+  ctx.stroke();
+
+  // 발사대로 이어지는 자동 공급 레일 라인
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(ITEM_SLOT_1_X + 20, swapPreviewY - 2);
+  ctx.lineTo(LAUNCHER_X - 34, launcherY);
+  ctx.stroke();
+
+  for (let i = 0; i < 2; i++) {
+    const sx = dispenserXs[i];
+    const sy = swapPreviewY - 2;
+    const item = scene.items[i];
+
+    if (item) {
+      const pulse = 0.5 + 0.5 * Math.sin(scene.elapsedTime * 6 + i);
+      ctx.fillStyle = `rgba(0, 229, 255, ${0.18 + pulse * 0.14})`;
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.72 + pulse * 0.28})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, ITEM_SLOT_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      drawVinylBubble(ctx, scene.themeId, sx, sy - 1, 0, item.type, 0.56);
+    } else {
+      ctx.fillStyle = 'rgba(8, 12, 26, 0.85)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(sx, sy, ITEM_SLOT_RADIUS - 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.font = '800 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${i + 1}`, sx, sy);
+    }
+  }
+
+  ctx.fillStyle =
+    scene.items[0] || scene.items[1] ? '#5cecff' : 'rgba(148, 163, 184, 0.65)';
+  ctx.font = '900 11.5px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    scene.items[0] || scene.items[1] ? '⚡ 터치 장전' : '아이템 그릇',
+    (ITEM_SLOT_0_X + ITEM_SLOT_1_X) / 2,
+    swapPreviewY + 29,
+  );
+  ctx.restore();
 
   if (scene.projectile) {
     drawVinylBubble(

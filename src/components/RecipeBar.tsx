@@ -29,9 +29,35 @@ export const RecipeBar = memo(function RecipeBar({
   if (!recipe) {
     return (
       <div className="recipe-bar recipe-bar-idle">
-        <span className="recipe-idle-text">
-          {theme.vesselIcon} {theme.subtitle}
-        </span>
+        <div className="recipe-top-row">
+          <span className="recipe-idle-text">
+            {theme.vesselIcon} {theme.subtitle}
+          </span>
+          <div className="recipe-actions-group">
+            {showLobbyBtn && fullscreenSupported && (
+              <button
+                type="button"
+                className="lobby-mini-btn"
+                onClick={onToggleFullscreen}
+                title={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+                aria-label={fullscreenActive ? '전체화면 해제' : '전체화면 켜기'}
+              >
+                {fullscreenActive ? '🗗' : '⛶'}
+              </button>
+            )}
+            {showLobbyBtn && (
+              <button
+                type="button"
+                className="lobby-mini-btn pause-mini-btn"
+                onClick={onTogglePause}
+                title={isPaused ? '계속 하기' : '잠깐 멈춤'}
+                aria-label={isPaused ? '계속 하기' : '잠깐 멈춤'}
+              >
+                {isPaused ? '▶️' : '⏸️'}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     );
   }

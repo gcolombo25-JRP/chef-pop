@@ -406,12 +406,14 @@ export class SoundManager {
     this.playToneAt(690, 'triangle', now + 0.035, 0.06, 0.09, 820);
   }
 
-  /** 아이템 획득 띠링~ */
+  /** 아이템 획득 띠링~ (조준 중에도 잘 들리는 밝은 3화음 차임) */
   public itemGain(): void {
     if (!this.ctx || this.prefs.sfxMuted) return;
     const now = this.ctx.currentTime;
-    this.playToneAt(1046.5, 'sine', now, 0.12, 0.12);
-    this.playToneAt(1567.98, 'triangle', now + 0.07, 0.22, 0.13);
+    this.playToneAt(1046.5, 'sine', now, 0.1, 0.16); // C6
+    this.playToneAt(1318.51, 'triangle', now + 0.055, 0.12, 0.16); // E6
+    this.playToneAt(1567.98, 'triangle', now + 0.11, 0.14, 0.17); // G6
+    this.playToneAt(2093.0, 'sine', now + 0.17, 0.24, 0.15); // C7
   }
 
   /** 특수탄 장착 파워업 */

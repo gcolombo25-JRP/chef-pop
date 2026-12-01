@@ -9,9 +9,12 @@ export const LAUNCHER_X = CANVAS_WIDTH / 2;
 export const LAUNCHER_Y = CANVAS_HEIGHT - 46;
 export const DEADLINE_Y = LAUNCHER_Y - 46;
 
-// 왼쪽 스왑(대기) 볼을 발사대(200)에서 멀리 왼쪽(60)으로 분리해 오터치·혼동 방지
-export const SWAP_PREVIEW_X = 60;
+// 왼쪽 스왑(대기) 볼 + 골프공 자동 배출기 스타일 아이템 슬롯 배치
+export const SWAP_PREVIEW_X = 40;
 export const SWAP_PREVIEW_Y = LAUNCHER_Y + 4;
+export const ITEM_SLOT_0_X = 94;
+export const ITEM_SLOT_1_X = 136;
+export const ITEM_SLOT_RADIUS = 19;
 
 // 하단 냄비 (Simmering Pot) 배치
 export const POT_X = CANVAS_WIDTH - 72; // 328

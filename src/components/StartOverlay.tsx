@@ -70,6 +70,7 @@ interface StartOverlayProps {
   onOpenIntroCard: () => void;
   onOpenRulesCard: () => void;
   onOpenLeaderboard: () => void;
+  onExitApp: () => void;
 }
 
 type LobbyPanelTab = 'recipes' | 'ranking' | 'history';
@@ -134,6 +135,7 @@ export function StartOverlay({
   onOpenIntroCard,
   onOpenRulesCard,
   onOpenLeaderboard,
+  onExitApp,
 }: StartOverlayProps) {
   const theme = THEMES[config.themeId];
   const diff = DIFFICULTIES[config.difficultyId];
@@ -917,7 +919,7 @@ export function StartOverlay({
 
       {/* 하단 고정 대형 액션 버튼 */}
       <div className="start-footer">
-        <div className={`cta-row${!lockedByRoom && config.playMode === 'battle' ? ' dual' : ''}`}>
+        <div className="cta-row dual">
           <button
             type="button"
             className="btn-primary btn-cta-main"
@@ -932,12 +934,21 @@ export function StartOverlay({
                   ? '⚔️ 대결 바로 시작하기'
                   : '🔥 요리 시작하기'}
           </button>
-          {!lockedByRoom && config.playMode === 'battle' && (
+          {!lockedByRoom && config.playMode === 'battle' ? (
             <button type="button" className="btn-kakao" onClick={onOpenInviteCard}>
               📩 채팅방 초청장
             </button>
+          ) : (
+            <button type="button" className="btn-exit btn-exit-app" onClick={onExitApp}>
+              🚪 게임 종료
+            </button>
           )}
         </div>
+        {!lockedByRoom && config.playMode === 'battle' && (
+          <button type="button" className="btn-exit btn-exit-app-sub" onClick={onExitApp}>
+            🚪 게임 종료
+          </button>
+        )}
       </div>
     </div>
   );

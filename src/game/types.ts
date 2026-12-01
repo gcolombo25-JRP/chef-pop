@@ -296,6 +296,7 @@ export interface RenderScene {
   servingTrays: readonly ServingTray[];
   currentBall: Ball | null;
   nextBall: Ball | null;
+  items: readonly [ItemDef | null, ItemDef | null];
   projectile: Projectile | null;
   aimAngle: number;
   aimMaxLength: number;

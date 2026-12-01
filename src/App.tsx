@@ -91,6 +91,7 @@ export function App() {
 
   const [fullscreenActive, setFullscreenActive] = useState(() => isFullscreen());
   const fullscreenSupported = isFullscreenSupported();
+  const [appExited, setAppExited] = useState(false);
 
   useEffect(() => {
     const syncFs = () => setFullscreenActive(isFullscreen());
@@ -102,23 +103,25 @@ export function App() {
     };
   }, []);
 
-  // 모바일/카톡 접속 시 첫 화면 터치 순간 자동으로 전체화면 진입 시도
+  // 접속 시 전체화면 진입 시도 (브라우저 정책상 자동 호출이 차단되면 첫 클릭/터치 시 즉시 전환)
   useEffect(() => {
     if (!fullscreenSupported) return;
-    const isCoarse =
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768);
-    if (!isCoarse) return;
+    if (!userExitedFsRef.current && !isFullscreen()) {
+      void enterFullscreen();
+    }
 
     const tryAutoFullscreen = () => {
       if (!userExitedFsRef.current && !isFullscreen()) {
         void enterFullscreen();
       }
       window.removeEventListener('pointerdown', tryAutoFullscreen);
+      window.removeEventListener('keydown', tryAutoFullscreen);
     };
     window.addEventListener('pointerdown', tryAutoFullscreen, { passive: true });
+    window.addEventListener('keydown', tryAutoFullscreen, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', tryAutoFullscreen);
+      window.removeEventListener('keydown', tryAutoFullscreen);
     };
   }, [fullscreenSupported]);
 
@@ -488,6 +491,17 @@ export function App() {
     void launchGameWithFairCheck(config);
   }, [config, launchGameWithFairCheck]);
 
+  useEffect(() => {
+    if (hud.state !== 'playing') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (hud.isPaused) engine.resumeGame();
+      else engine.pauseGame();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [engine, hud.state, hud.isPaused]);
+
   const handleToggleFullscreen = useCallback(() => {
     if (isFullscreen()) {
       userExitedFsRef.current = true;
@@ -520,6 +534,20 @@ export function App() {
     setCardModal(null);
     void exitFullscreen();
     engine.returnToLobby();
+  }, [engine]);
+
+  const handleExitApp = useCallback(() => {
+    setCardModal(null);
+    setRulesModalTab(null);
+    setLeaderboardOpen(false);
+    void exitFullscreen();
+    engine.returnToLobby();
+    setAppExited(true);
+    try {
+      window.close();
+    } catch {
+      // 브라우저 보안 정책상 직접 연 탭은 window.close()가 차단될 수 있음
+    }
   }, [engine]);
 
   const handleOpenInviteCard = useCallback(() => {
@@ -617,7 +645,26 @@ export function App() {
 
   return (
     <div className={shellClasses}>
-      {hud.state === 'idle' ? (
+      {appExited ? (
+        <div className="exited-screen">
+          <div className="exited-card">
+            <div className="exited-emoji">👋</div>
+            <h2 className="exited-title">스냅팝 90을 종료했습니다</h2>
+            <p className="exited-desc">
+              브라우저 보안 정책으로 탭이 자동으로 닫히지 않은 경우,
+              <br />
+              현재 탭을 닫거나 아래 버튼으로 다시 열 수 있습니다.
+            </p>
+            <button
+              type="button"
+              className="btn-primary btn-cta-main"
+              onClick={() => setAppExited(false)}
+            >
+              🔄 대기화면으로 돌아가기
+            </button>
+          </div>
+        </div>
+      ) : hud.state === 'idle' ? (
         <StartOverlay
           config={config}
           isInvited={isInvited}
@@ -648,6 +695,7 @@ export function App() {
           onOpenIntroCard={() => setRulesModalTab('intro')}
           onOpenRulesCard={() => setRulesModalTab(config.playMode === 'battle' ? 'battle' : 'basic')}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
+          onExitApp={handleExitApp}
         />
       ) : (
         <>

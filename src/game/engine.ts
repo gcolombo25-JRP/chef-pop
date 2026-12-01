@@ -11,6 +11,8 @@ import {
   FEVER_DURATION_SEC,
   GAME_DURATION_SEC,
   HINT_SCORE_MULTIPLIER,
+  ITEM_SLOT_0_X,
+  ITEM_SLOT_1_X,
   ITEM_TYPES,
   LAUNCHER_X,
   MASS_DROP_BONUS_THRESHOLD,
@@ -552,10 +554,22 @@ export class ChefPopEngine {
     if (this.state !== 'playing' || this.paused || this.projectile) return;
     this.sfx.init();
 
+    // 골프공 자동 배출기(아이템 그릇) 2칸 원탭 장착
+    if (this.currentBall && !this.currentBall.itemType) {
+      if (this.items[0] && Math.hypot(pos.x - ITEM_SLOT_0_X, pos.y - this.swapPreviewY) < 23) {
+        this.useItemSlot(0);
+        return;
+      }
+      if (this.items[1] && Math.hypot(pos.x - ITEM_SLOT_1_X, pos.y - this.swapPreviewY) < 23) {
+        this.useItemSlot(1);
+        return;
+      }
+    }
+
     // 오직 왼쪽 스왑(교체) 버튼 영역을 직접 탭했을 때만 교체 (발사대 터치 시 오스왑 원천 차단!)
     const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - this.swapPreviewY);
     if (
-      distSwapPreview < 34 &&
+      distSwapPreview < 30 &&
       this.currentBall &&
       this.nextBall &&
       !this.currentBall.itemType
@@ -585,6 +599,7 @@ export class ChefPopEngine {
 
   public cancelAim(): void {
     this.isAiming = false;
+    this.aimAngle = -Math.PI / 2;
   }
 
   private updateAim(pos: Point): void {
@@ -626,6 +641,7 @@ export class ChefPopEngine {
       hintKeys: shotHintKeys,
     };
     this.sfx.shoot();
+    this.aimAngle = -Math.PI / 2;
 
     const activeCount = this.getDifficulty().activeIngredients;
     this.currentBall = this.nextBall;
@@ -910,7 +926,14 @@ export class ChefPopEngine {
       const gained = ITEM_TYPES[Math.floor(this.rng() * ITEM_TYPES.length)];
       this.items[emptyIdx] = gained;
       this.sfx.itemGain();
-      this.callbacks.onToast(`🎁 아이템 획득: ${gained.icon} ${gained.label}!`);
+      this.callbacks.onToast(`🎁 ${gained.icon} ${gained.label} 충전 완료! 하단 슬롯 클릭`);
+      this.popups.push({
+        x: LAUNCHER_X,
+        y: this.launcherY - 76,
+        text: `🎁 ${gained.icon} ${gained.label} 충전!`,
+        life: 1.5,
+        color: '#00e5ff',
+      });
     }
   }
 
@@ -1395,6 +1418,7 @@ export class ChefPopEngine {
       servingTrays: this.servingTrays,
       currentBall: this.currentBall,
       nextBall: this.nextBall,
+      items: [this.items[0], this.items[1]],
       projectile: this.projectile,
       aimAngle: this.aimAngle,
       aimMaxLength: this.getDifficulty().aimMaxLength,
