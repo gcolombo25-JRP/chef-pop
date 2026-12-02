@@ -542,10 +542,20 @@ export class ChefPopEngine {
     if (this.state !== 'playing' || this.paused || this.projectile) return;
     const item = this.items[idx];
     if (!item || !this.currentBall || this.currentBall.itemType) return;
+    this.sfx.init();
+    this.isAiming = false;
     this.items[idx] = null;
     this.currentBall.itemType = item.type;
     this.refreshHighlightedCells(true);
     this.sfx.itemEquip();
+    this.sfx.speakIngredient(item.label, true, true);
+    this.popups.push({
+      x: LAUNCHER_X,
+      y: this.launcherY - 56,
+      text: `${item.icon} ${item.label} 장착!`,
+      life: 1.0,
+      color: '#5cecff',
+    });
     this.grantPendingItems();
     this.emitHudIfChanged(true);
   }
@@ -554,31 +564,41 @@ export class ChefPopEngine {
     if (this.state !== 'playing' || this.paused || this.projectile) return;
     this.sfx.init();
 
-    // 골프공 자동 배출기(아이템 그릇) 2칸 원탭 장착
-    if (this.currentBall && !this.currentBall.itemType) {
-      if (this.items[0] && Math.hypot(pos.x - ITEM_SLOT_0_X, pos.y - this.swapPreviewY) < 23) {
-        this.useItemSlot(0);
-        return;
+    // 골프공 자동 배출기(아이템 그릇) 캡슐 + 하단 라벨 전체 영역을 넉넉히 인식
+    const inDispenserBox =
+      pos.x >= ITEM_SLOT_0_X - 28 &&
+      pos.x <= ITEM_SLOT_1_X + 28 &&
+      pos.y >= this.swapPreviewY - 30 &&
+      pos.y <= this.swapPreviewY + 38;
+    if (inDispenserBox) {
+      const dist0 = Math.abs(pos.x - ITEM_SLOT_0_X);
+      const dist1 = Math.abs(pos.x - ITEM_SLOT_1_X);
+      const primary: 0 | 1 = dist0 <= dist1 ? 0 : 1;
+      const secondary: 0 | 1 = primary === 0 ? 1 : 0;
+      if (this.items[primary]) {
+        this.useItemSlot(primary);
+      } else if (this.items[secondary]) {
+        this.useItemSlot(secondary);
       }
-      if (this.items[1] && Math.hypot(pos.x - ITEM_SLOT_1_X, pos.y - this.swapPreviewY) < 23) {
-        this.useItemSlot(1);
-        return;
-      }
+      // 배출기 영역 터치 시 빈 슬롯이더라도 오발사 방지
+      return;
     }
 
     // 오직 왼쪽 스왑(교체) 버튼 영역을 직접 탭했을 때만 교체 (발사대 터치 시 오스왑 원천 차단!)
     const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - this.swapPreviewY);
-    if (
-      distSwapPreview < 30 &&
-      this.currentBall &&
-      this.nextBall &&
-      !this.currentBall.itemType
-    ) {
-      const tmp = this.currentBall;
-      this.currentBall = this.nextBall;
-      this.nextBall = tmp;
-      this.refreshHighlightedCells(true);
-      this.sfx.swap();
+    if (distSwapPreview < 32) {
+      if (this.currentBall && this.nextBall && !this.currentBall.itemType) {
+        const tmp = this.currentBall;
+        this.currentBall = this.nextBall;
+        this.nextBall = tmp;
+        this.refreshHighlightedCells(true);
+        this.sfx.swap();
+      }
+      return;
+    }
+
+    // 하단 좌우 컨트롤(교체/그릇/냄비) 주변 오터치로 재료가 발사되는 현상 방지
+    if (pos.y > this.launcherY - 26 && Math.abs(pos.x - LAUNCHER_X) > 42) {
       return;
     }
 
