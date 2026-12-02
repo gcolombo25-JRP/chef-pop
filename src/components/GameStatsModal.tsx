@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTIES, THEMES } from '../game/themes';
 import {
   fetchAdminGameStats,
@@ -42,6 +42,16 @@ function formatDateTime(iso: string): string {
 }
 
 export function GameStatsModal({ onClose }: GameStatsModalProps) {
+  const hasPointerDownInsideRef = useRef(false);
+  const armClose = () => {
+    hasPointerDownInsideRef.current = true;
+  };
+  const safeClose = () => {
+    // 3초 롱프레스 직후 손가락/마우스를 뗄 때 발생하는 click 이벤트로 즉시 닫히는 현상 원천 차단
+    if (!hasPointerDownInsideRef.current) return;
+    onClose();
+  };
+
   const [gameKind, setGameKind] = useState<StatsGameKind>('chef-pop');
   const [period, setPeriod] = useState<StatsPeriod>('7d');
   const [tab, setTab] = useState<StatsTab>('period');
@@ -100,11 +110,24 @@ export function GameStatsModal({ onClose }: GameStatsModalProps) {
       : 0;
 
   return (
-    <div className="kakao-modal-backdrop" onClick={onClose}>
+    <div
+      className="kakao-modal-backdrop"
+      onPointerDown={armClose}
+      onClick={safeClose}
+    >
       <div className="kakao-modal-sheet stats-modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="kakao-modal-top">
           <span className="kakao-modal-title">📊 게임 통계 · 강종/접속 현황</span>
-          <button type="button" className="kakao-close-btn" onClick={onClose} aria-label="닫기">
+          <button
+            type="button"
+            className="kakao-close-btn"
+            onPointerDown={armClose}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') armClose();
+            }}
+            onClick={safeClose}
+            aria-label="닫기"
+          >
             ✕
           </button>
         </div>
@@ -425,7 +448,15 @@ export function GameStatsModal({ onClose }: GameStatsModalProps) {
           )}
         </div>
 
-        <button type="button" className="btn-secondary btn-lb-close" onClick={onClose}>
+        <button
+          type="button"
+          className="btn-secondary btn-lb-close"
+          onPointerDown={armClose}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') armClose();
+          }}
+          onClick={safeClose}
+        >
           통계 닫기
         </button>
       </div>

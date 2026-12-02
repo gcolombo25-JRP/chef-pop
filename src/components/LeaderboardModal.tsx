@@ -55,6 +55,10 @@ export function LeaderboardModal({
     }, 3000);
   };
 
+  const handleClosePointerUp = () => {
+    clearHoldTimer();
+  };
+
   const handleCloseClick = () => {
     if (holdTriggeredRef.current) {
       holdTriggeredRef.current = false;
@@ -82,8 +86,9 @@ export function LeaderboardModal({
   const myEntry = entries.find((e) => e.playerId === playerId) ?? null;
 
   return (
-    <div className="kakao-modal-backdrop" onClick={onClose}>
-      <div className="kakao-modal-sheet leaderboard-modal-sheet" onClick={(e) => e.stopPropagation()}>
+    <>
+      <div className="kakao-modal-backdrop" onClick={onClose}>
+        <div className="kakao-modal-sheet leaderboard-modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="kakao-modal-top">
           <span className="kakao-modal-title">🏆 전체 리더보드 (TOP 20)</span>
           <button
@@ -200,20 +205,22 @@ export function LeaderboardModal({
           type="button"
           className="btn-secondary btn-lb-close"
           onPointerDown={handleClosePointerDown}
-          onPointerUp={clearHoldTimer}
+          onPointerUp={handleClosePointerUp}
           onPointerLeave={clearHoldTimer}
           onPointerCancel={clearHoldTimer}
+          onContextMenu={(e) => e.preventDefault()}
           onClick={handleCloseClick}
         >
           닫기
         </button>
       </div>
-
-      {statsOpen && (
-        <Suspense fallback={null}>
-          <GameStatsModal onClose={() => setStatsOpen(false)} />
-        </Suspense>
-      )}
     </div>
+
+    {statsOpen && (
+      <Suspense fallback={null}>
+        <GameStatsModal onClose={() => setStatsOpen(false)} />
+      </Suspense>
+    )}
+    </>
   );
 }
