@@ -746,3 +746,503 @@ export async function fetchPlayerRecipeCollection(
     return local;
   }
 }
+
+export type StatsGameKind = 'pac-baby' | 'chef-pop' | 'chef-drop';
+export type StatsPeriod = 'today' | '7d' | '30d' | 'all';
+
+export interface AdminDailyBucket {
+  date: string;
+  games: number;
+  uniqueUsers: number;
+  soloGames: number;
+  battleGames: number;
+  avgScore: number;
+}
+
+export interface AdminThemeDiffStat {
+  themeId: ThemeId;
+  difficultyId: DifficultyId;
+  games: number;
+  avgScore: number;
+  maxScore: number;
+  medianScore: number;
+  avgSeconds: number;
+  deadlineRate: number;
+  avgRecipes: number;
+}
+
+export interface AdminPlayerSummary {
+  playerId: string;
+  nickname: string;
+  bestScore: number;
+  totalGames: number;
+  totalRecipes: number;
+  lastPlayedAt: string;
+  createdAt: string;
+}
+
+export interface AdminStatsPayload {
+  gameKind: StatsGameKind;
+  supported: boolean;
+  notice?: string;
+  totalGames: number;
+  uniqueUsers: number;
+  avgScore: number;
+  maxScore: number;
+  avgSeconds: number;
+  soloGames: number;
+  battleGames: number;
+  deadlineEnds: number;
+  timeEnds: number;
+  otherEnds: number;
+  battleStartedAttempts: number;
+  battleAbandonedAttempts: number;
+  daily: AdminDailyBucket[];
+  byThemeDiff: AdminThemeDiffStat[];
+  players: AdminPlayerSummary[];
+}
+
+export interface AdminPlayerAccessDetail {
+  player: AdminPlayerSummary | null;
+  totalRecords: number;
+  avgScore: number;
+  avgSeconds: number;
+  favoriteTheme: string;
+  battleStarted: number;
+  battleAbandoned: number;
+  records: GameRecordRow[];
+}
+
+function getPeriodStartIso(period: StatsPeriod): string | null {
+  if (period === 'all') return null;
+  const now = new Date();
+  if (period === 'today') {
+    const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+    const kstMidnightUtc = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - 9 * 3600 * 1000;
+    return new Date(kstMidnightUtc).toISOString();
+  }
+  const days = period === '7d' ? 7 : 30;
+  return new Date(now.getTime() - days * 24 * 3600 * 1000).toISOString();
+}
+
+function toKstDateKey(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  if (Number.isNaN(d.getTime())) return 'unknown';
+  return d.toISOString().slice(0, 10);
+}
+
+export async function fetchAdminGameStats(
+  gameKind: StatsGameKind,
+  period: StatsPeriod,
+): Promise<AdminStatsPayload> {
+  if (gameKind !== 'chef-pop') {
+    return {
+      gameKind,
+      supported: false,
+      notice:
+        gameKind === 'pac-baby'
+          ? 'pac-baby는 별도 public 스키마를 사용하며, 격리 정책상 chef-pop 클라이언트에서 직접 조회하지 않습니다. (전용 읽기 뷰 연결 시 조회 가능)'
+          : 'chef-drop 스키마가 아직 현재 Supabase 프로젝트에 연결되지 않았습니다.',
+      totalGames: 0,
+      uniqueUsers: 0,
+      avgScore: 0,
+      maxScore: 0,
+      avgSeconds: 0,
+      soloGames: 0,
+      battleGames: 0,
+      deadlineEnds: 0,
+      timeEnds: 0,
+      otherEnds: 0,
+      battleStartedAttempts: 0,
+      battleAbandonedAttempts: 0,
+      daily: [],
+      byThemeDiff: [],
+      players: [],
+    };
+  }
+
+  const client = getClient();
+  const sinceIso = getPeriodStartIso(period);
+
+  // 오프라인/로컬 폴백
+  if (!client) {
+    const localRows = loadLocalHistory().filter((r) => !sinceIso || r.createdAt >= sinceIso);
+    const profile = getOrCreatePlayerProfile();
+    const totalGames = localRows.length;
+    const avgScore =
+      totalGames > 0
+        ? Math.round(localRows.reduce((s, r) => s + r.score, 0) / totalGames)
+        : 0;
+    const maxScore = localRows.reduce((m, r) => Math.max(m, r.score), 0);
+    return {
+      gameKind,
+      supported: true,
+      notice: '로컬 오프라인 모드: 현재 브라우저 기록만 표시됩니다.',
+      totalGames,
+      uniqueUsers: totalGames > 0 ? 1 : 0,
+      avgScore,
+      maxScore,
+      avgSeconds:
+        totalGames > 0
+          ? Math.round(localRows.reduce((s, r) => s + r.playedSeconds, 0) / totalGames)
+          : 0,
+      soloGames: localRows.filter((r) => r.playMode === 'solo').length,
+      battleGames: localRows.filter((r) => r.playMode === 'battle').length,
+      deadlineEnds: localRows.filter((r) => r.endReason.includes('데드라인')).length,
+      timeEnds: localRows.filter((r) => r.endReason.includes('시간')).length,
+      otherEnds: localRows.filter(
+        (r) => !r.endReason.includes('데드라인') && !r.endReason.includes('시간'),
+      ).length,
+      battleStartedAttempts: 0,
+      battleAbandonedAttempts: 0,
+      daily: [],
+      byThemeDiff: [],
+      players: [
+        {
+          playerId: profile.id,
+          nickname: profile.nickname,
+          bestScore: maxScore,
+          totalGames,
+          totalRecipes: localRows.reduce((s, r) => s + r.recipesCompleted, 0),
+          lastPlayedAt: localRows[0]?.createdAt ?? new Date().toISOString(),
+          createdAt: localRows[localRows.length - 1]?.createdAt ?? new Date().toISOString(),
+        },
+      ],
+    };
+  }
+
+  try {
+    let recQuery = client
+      .from('game_records')
+      .select(
+        'id, player_id, nickname, theme_id, difficulty_id, play_mode, score, recipes_completed, max_combo, played_seconds, end_reason, created_at',
+      )
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    if (sinceIso) recQuery = recQuery.gte('created_at', sinceIso);
+
+    let attQuery = client
+      .from('battle_attempts')
+      .select('status, started_at')
+      .order('started_at', { ascending: false })
+      .limit(1000);
+    if (sinceIso) attQuery = attQuery.gte('started_at', sinceIso);
+
+    const playersQuery = client
+      .from('players')
+      .select('id, nickname, best_score, total_games, total_recipes, last_played_at, created_at')
+      .order('last_played_at', { ascending: false })
+      .limit(300);
+
+    const [recRes, attRes, plyRes] = await Promise.all([recQuery, attQuery, playersQuery]);
+    const records = Array.isArray(recRes.data) ? recRes.data : [];
+    const attempts = Array.isArray(attRes.data) ? attRes.data : [];
+    const playerRows = Array.isArray(plyRes.data) ? plyRes.data : [];
+
+    const totalGames = records.length;
+    const uniqueSet = new Set<string>();
+    let sumScore = 0;
+    let maxScore = 0;
+    let sumSec = 0;
+    let soloGames = 0;
+    let battleGames = 0;
+    let deadlineEnds = 0;
+    let timeEnds = 0;
+    let otherEnds = 0;
+
+    const dailyMap = new Map<
+      string,
+      { games: number; users: Set<string>; solo: number; battle: number; sumScore: number }
+    >();
+    const tdMap = new Map<
+      string,
+      {
+        themeId: ThemeId;
+        difficultyId: DifficultyId;
+        scores: number[];
+        sumSec: number;
+        deadlines: number;
+        sumRecipes: number;
+      }
+    >();
+
+    for (const r of records) {
+      const pid = String(r.player_id);
+      const score = Number(r.score ?? 0);
+      const sec = Number(r.played_seconds ?? 0);
+      const recCount = Number(r.recipes_completed ?? 0);
+      const reason = String(r.end_reason ?? '');
+      const mode = String(r.play_mode ?? 'solo');
+      const createdAt = String(r.created_at ?? '');
+      const themeId = r.theme_id as ThemeId;
+      const difficultyId = r.difficulty_id as DifficultyId;
+
+      uniqueSet.add(pid);
+      sumScore += score;
+      if (score > maxScore) maxScore = score;
+      sumSec += sec;
+      if (mode === 'battle') battleGames++;
+      else soloGames++;
+
+      if (reason.includes('데드라인')) deadlineEnds++;
+      else if (reason.includes('시간')) timeEnds++;
+      else otherEnds++;
+
+      const dk = toKstDateKey(createdAt);
+      let dBucket = dailyMap.get(dk);
+      if (!dBucket) {
+        dBucket = { games: 0, users: new Set(), solo: 0, battle: 0, sumScore: 0 };
+        dailyMap.set(dk, dBucket);
+      }
+      dBucket.games++;
+      dBucket.users.add(pid);
+      if (mode === 'battle') dBucket.battle++;
+      else dBucket.solo++;
+      dBucket.sumScore += score;
+
+      const tdKey = `${themeId}:${difficultyId}`;
+      let tdBucket = tdMap.get(tdKey);
+      if (!tdBucket) {
+        tdBucket = {
+          themeId,
+          difficultyId,
+          scores: [],
+          sumSec: 0,
+          deadlines: 0,
+          sumRecipes: 0,
+        };
+        tdMap.set(tdKey, tdBucket);
+      }
+      tdBucket.scores.push(score);
+      tdBucket.sumSec += sec;
+      if (reason.includes('데드라인')) tdBucket.deadlines++;
+      tdBucket.sumRecipes += recCount;
+    }
+
+    const daily: AdminDailyBucket[] = Array.from(dailyMap.entries())
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .slice(0, 31)
+      .map(([date, b]) => ({
+        date,
+        games: b.games,
+        uniqueUsers: b.users.size,
+        soloGames: b.solo,
+        battleGames: b.battle,
+        avgScore: b.games > 0 ? Math.round(b.sumScore / b.games) : 0,
+      }));
+
+    const byThemeDiff: AdminThemeDiffStat[] = Array.from(tdMap.values())
+      .map((b) => {
+        const sorted = [...b.scores].sort((x, y) => x - y);
+        const n = sorted.length;
+        const medianScore =
+          n === 0
+            ? 0
+            : n % 2 === 1
+              ? sorted[(n - 1) >> 1]
+              : Math.round((sorted[n / 2 - 1] + sorted[n / 2]) / 2);
+        const sum = sorted.reduce((acc, v) => acc + v, 0);
+        return {
+          themeId: b.themeId,
+          difficultyId: b.difficultyId,
+          games: n,
+          avgScore: n > 0 ? Math.round(sum / n) : 0,
+          maxScore: n > 0 ? sorted[n - 1] : 0,
+          medianScore,
+          avgSeconds: n > 0 ? Math.round((b.sumSec / n) * 10) / 10 : 0,
+          deadlineRate: n > 0 ? Math.round((b.deadlines / n) * 1000) / 10 : 0,
+          avgRecipes: n > 0 ? Math.round((b.sumRecipes / n) * 10) / 10 : 0,
+        };
+      })
+      .sort((a, b) => b.games - a.games);
+
+    const battleStartedAttempts = attempts.length;
+    const battleAbandonedAttempts = attempts.filter((a) => a.status === 'started').length;
+
+    const players: AdminPlayerSummary[] = playerRows.map((p) => ({
+      playerId: String(p.id),
+      nickname: String(p.nickname ?? '익명 셰프'),
+      bestScore: Number(p.best_score ?? 0),
+      totalGames: Number(p.total_games ?? 0),
+      totalRecipes: Number(p.total_recipes ?? 0),
+      lastPlayedAt: String(p.last_played_at ?? ''),
+      createdAt: String(p.created_at ?? ''),
+    }));
+
+    return {
+      gameKind,
+      supported: true,
+      totalGames,
+      uniqueUsers: uniqueSet.size,
+      avgScore: totalGames > 0 ? Math.round(sumScore / totalGames) : 0,
+      maxScore,
+      avgSeconds: totalGames > 0 ? Math.round((sumSec / totalGames) * 10) / 10 : 0,
+      soloGames,
+      battleGames,
+      deadlineEnds,
+      timeEnds,
+      otherEnds,
+      battleStartedAttempts,
+      battleAbandonedAttempts,
+      daily,
+      byThemeDiff,
+      players,
+    };
+  } catch {
+    return {
+      gameKind,
+      supported: true,
+      notice: '통계 조회 중 네트워크 오류가 발생했습니다.',
+      totalGames: 0,
+      uniqueUsers: 0,
+      avgScore: 0,
+      maxScore: 0,
+      avgSeconds: 0,
+      soloGames: 0,
+      battleGames: 0,
+      deadlineEnds: 0,
+      timeEnds: 0,
+      otherEnds: 0,
+      battleStartedAttempts: 0,
+      battleAbandonedAttempts: 0,
+      daily: [],
+      byThemeDiff: [],
+      players: [],
+    };
+  }
+}
+
+export async function fetchPlayerAccessDetail(
+  gameKind: StatsGameKind,
+  playerId: string,
+): Promise<AdminPlayerAccessDetail> {
+  if (gameKind !== 'chef-pop') {
+    return {
+      player: null,
+      totalRecords: 0,
+      avgScore: 0,
+      avgSeconds: 0,
+      favoriteTheme: '-',
+      battleStarted: 0,
+      battleAbandoned: 0,
+      records: [],
+    };
+  }
+
+  const client = getClient();
+  if (!client) {
+    const rows = loadLocalHistory();
+    const profile = getOrCreatePlayerProfile();
+    const n = rows.length;
+    return {
+      player: {
+        playerId: profile.id,
+        nickname: profile.nickname,
+        bestScore: rows.reduce((m, r) => Math.max(m, r.score), 0),
+        totalGames: n,
+        totalRecipes: rows.reduce((s, r) => s + r.recipesCompleted, 0),
+        lastPlayedAt: rows[0]?.createdAt ?? '',
+        createdAt: rows[n - 1]?.createdAt ?? '',
+      },
+      totalRecords: n,
+      avgScore: n > 0 ? Math.round(rows.reduce((s, r) => s + r.score, 0) / n) : 0,
+      avgSeconds: n > 0 ? Math.round(rows.reduce((s, r) => s + r.playedSeconds, 0) / n) : 0,
+      favoriteTheme: rows[0]?.themeId ?? '-',
+      battleStarted: 0,
+      battleAbandoned: 0,
+      records: rows.slice(0, 50),
+    };
+  }
+
+  try {
+    const [plyRes, recRes, attRes] = await Promise.all([
+      client
+        .from('players')
+        .select('id, nickname, best_score, total_games, total_recipes, last_played_at, created_at')
+        .eq('id', playerId)
+        .maybeSingle(),
+      client
+        .from('game_records')
+        .select(
+          'id, theme_id, difficulty_id, play_mode, battle_sub_mode, room_code, seed, score, recipes_completed, max_combo, played_seconds, end_reason, created_at',
+        )
+        .eq('player_id', playerId)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      client
+        .from('battle_attempts')
+        .select('status')
+        .eq('player_id', playerId)
+        .limit(200),
+    ]);
+
+    const p = plyRes.data;
+    const rawRecs = Array.isArray(recRes.data) ? recRes.data : [];
+    const atts = Array.isArray(attRes.data) ? attRes.data : [];
+
+    const records: GameRecordRow[] = rawRecs.map((row) => ({
+      id: Number(row.id),
+      themeId: row.theme_id as ThemeId,
+      difficultyId: row.difficulty_id as DifficultyId,
+      playMode: row.play_mode as PlayMode,
+      battleSubMode: row.battle_sub_mode as BattleSubMode,
+      roomCode: (row.room_code as string | null) ?? null,
+      seed: Number(row.seed),
+      score: Number(row.score),
+      recipesCompleted: Number(row.recipes_completed ?? 0),
+      maxCombo: Number(row.max_combo ?? 0),
+      playedSeconds: Number(row.played_seconds ?? 0),
+      endReason: String(row.end_reason ?? ''),
+      createdAt: String(row.created_at),
+    }));
+
+    const themeCounts = new Map<string, number>();
+    let sumScore = 0;
+    let sumSec = 0;
+    for (const r of records) {
+      sumScore += r.score;
+      sumSec += r.playedSeconds;
+      themeCounts.set(r.themeId, (themeCounts.get(r.themeId) ?? 0) + 1);
+    }
+    let favTheme = '-';
+    let favMax = 0;
+    for (const [t, cnt] of themeCounts.entries()) {
+      if (cnt > favMax) {
+        favMax = cnt;
+        favTheme = t;
+      }
+    }
+
+    return {
+      player: p
+        ? {
+            playerId: String(p.id),
+            nickname: String(p.nickname ?? '익명 셰프'),
+            bestScore: Number(p.best_score ?? 0),
+            totalGames: Number(p.total_games ?? 0),
+            totalRecipes: Number(p.total_recipes ?? 0),
+            lastPlayedAt: String(p.last_played_at ?? ''),
+            createdAt: String(p.created_at ?? ''),
+          }
+        : null,
+      totalRecords: records.length,
+      avgScore: records.length > 0 ? Math.round(sumScore / records.length) : 0,
+      avgSeconds: records.length > 0 ? Math.round((sumSec / records.length) * 10) / 10 : 0,
+      favoriteTheme: favTheme,
+      battleStarted: atts.length,
+      battleAbandoned: atts.filter((a) => a.status === 'started').length,
+      records,
+    };
+  } catch {
+    return {
+      player: null,
+      totalRecords: 0,
+      avgScore: 0,
+      avgSeconds: 0,
+      favoriteTheme: '-',
+      battleStarted: 0,
+      battleAbandoned: 0,
+      records: [],
+    };
+  }
+}

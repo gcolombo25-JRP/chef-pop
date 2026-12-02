@@ -2978,3 +2978,245 @@ body,
   line-height: 1.5;
   color: #94a3b8;
 }
+
+/* ==========================================
+   숨은 게임 통계 대시보드 (리더보드 닫기 3초 롱프레스)
+   ========================================== */
+.stats-modal-sheet {
+  max-width: 480px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.lb-grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.stats-tab-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.stats-tab-btn {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 48, 0.72);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-tab-btn.active {
+  background: rgba(0, 229, 255, 0.18);
+  border-color: #00e5ff;
+  color: #fff;
+}
+
+.stats-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.stats-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stats-notice-box {
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(255, 193, 7, 0.1);
+  border: 1px solid rgba(255, 193, 7, 0.35);
+  color: #ffe082;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stats-notice-box p {
+  margin: 6px 0 0;
+  color: #e2e8f0;
+}
+
+.stats-notice-inline {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  color: #a5f3fc;
+  font-size: 12px;
+}
+
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.stats-kpi-card {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 48, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stats-kpi-card.warn {
+  border-color: rgba(255, 107, 107, 0.38);
+  background: rgba(255, 59, 92, 0.08);
+}
+
+.stats-kpi-k {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.stats-kpi-v {
+  font-size: 13.5px;
+  color: #fff;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-sub-card {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(12, 18, 38, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stats-sub-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #e2e8f0;
+  margin-bottom: 6px;
+}
+
+.stats-reason-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.stats-table-wrap {
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 5px 4px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+
+.stats-table th {
+  color: #94a3b8;
+  font-weight: 800;
+}
+
+.stats-user-toolbar {
+  display: flex;
+  gap: 6px;
+}
+
+.stats-search-input,
+.stats-sort-select {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 18, 38, 0.9);
+  color: #fff;
+  font-size: 12.5px;
+}
+
+.stats-search-input {
+  flex: 1;
+}
+
+.stats-user-hint,
+.stats-empty-mini {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.stats-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 310px;
+  overflow-y: auto;
+}
+
+.stats-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 48, 0.78);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.stats-user-row:hover {
+  border-color: #00e5ff;
+}
+
+.stats-user-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stats-user-main strong {
+  font-size: 13.5px;
+}
+
+.stats-user-main span {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.stats-user-score {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-back-btn {
+  align-self: flex-start;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}

@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { DIFFICULTIES, DIFFICULTY_LIST, THEMES, THEME_LIST } from '../game/themes';
+
+const GameStatsModal = lazy(() =>
+  import('./GameStatsModal').then((m) => ({ default: m.GameStatsModal })),
+);
 import type { DifficultyId, ThemeId } from '../game/types';
 import {
   fetchLeaderboard,
@@ -28,6 +32,36 @@ export function LeaderboardModal({
   const [difficultyId, setDifficultyId] = useState<DifficultyId>(initialDifficultyId);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const holdTimerRef = useRef<number | null>(null);
+  const holdTriggeredRef = useRef(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearHoldTimer, []);
+
+  const handleClosePointerDown = () => {
+    clearHoldTimer();
+    holdTriggeredRef.current = false;
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
+      holdTriggeredRef.current = true;
+      setStatsOpen(true);
+    }, 3000);
+  };
+
+  const handleCloseClick = () => {
+    if (holdTriggeredRef.current) {
+      holdTriggeredRef.current = false;
+      return;
+    }
+    onClose();
+  };
 
   const theme = THEMES[themeId];
   const diff = DIFFICULTIES[difficultyId];
@@ -162,10 +196,24 @@ export function LeaderboardModal({
           )}
         </div>
 
-        <button type="button" className="btn-secondary btn-lb-close" onClick={onClose}>
+        <button
+          type="button"
+          className="btn-secondary btn-lb-close"
+          onPointerDown={handleClosePointerDown}
+          onPointerUp={clearHoldTimer}
+          onPointerLeave={clearHoldTimer}
+          onPointerCancel={clearHoldTimer}
+          onClick={handleCloseClick}
+        >
           닫기
         </button>
       </div>
+
+      {statsOpen && (
+        <Suspense fallback={null}>
+          <GameStatsModal onClose={() => setStatsOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
