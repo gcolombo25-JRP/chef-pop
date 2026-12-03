@@ -111,11 +111,17 @@ export function App() {
     }
 
     const tryAutoFullscreen = () => {
-      if (!userExitedFsRef.current && !isFullscreen()) {
-        void enterFullscreen();
+      if (userExitedFsRef.current || isFullscreen()) {
+        window.removeEventListener('pointerdown', tryAutoFullscreen);
+        window.removeEventListener('keydown', tryAutoFullscreen);
+        return;
       }
-      window.removeEventListener('pointerdown', tryAutoFullscreen);
-      window.removeEventListener('keydown', tryAutoFullscreen);
+      void enterFullscreen().then((ok) => {
+        if (ok) {
+          window.removeEventListener('pointerdown', tryAutoFullscreen);
+          window.removeEventListener('keydown', tryAutoFullscreen);
+        }
+      });
     };
     window.addEventListener('pointerdown', tryAutoFullscreen, { passive: true });
     window.addEventListener('keydown', tryAutoFullscreen, { passive: true });
@@ -488,8 +494,11 @@ export function App() {
   );
 
   const handleStart = useCallback(() => {
+    if (fullscreenSupported && !userExitedFsRef.current && !isFullscreen()) {
+      void enterFullscreen();
+    }
     void launchGameWithFairCheck(config);
-  }, [config, launchGameWithFairCheck]);
+  }, [config, fullscreenSupported, launchGameWithFairCheck]);
 
   useEffect(() => {
     if (hud.state !== 'playing') return;
