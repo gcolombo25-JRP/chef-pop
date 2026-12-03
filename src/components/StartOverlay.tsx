@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BATTLE_ATTEMPT_OPTIONS,
   BATTLE_DURATION_OPTIONS,
@@ -106,6 +106,98 @@ function formatRemainingTime(expiresAt: string, nowMs: number): string {
   return `${mins}분 ${String(secs).padStart(2, '0')}초 남음`;
 }
 
+function RoomExpiryCountdown({
+  expiresAt,
+  isExpired,
+  onExpire,
+}: {
+  expiresAt: string;
+  isExpired: boolean;
+  onExpire: () => void;
+}) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (isExpired) return;
+    const expMs = new Date(expiresAt).getTime();
+    if (expMs <= Date.now()) {
+      onExpire();
+      return;
+    }
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      if (expMs <= now) {
+        onExpire();
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [expiresAt, isExpired, onExpire]);
+
+  if (isExpired || new Date(expiresAt).getTime() <= nowMs) {
+    return <>🔒 마감됨</>;
+  }
+  return <>{`⏱ ${formatRemainingTime(expiresAt, nowMs)}`}</>;
+}
+
+interface NicknameFieldProps {
+  nickname: string;
+  placeholder: string;
+  isNicknameRegistered: boolean;
+  nicknameError: string | null;
+  nicknameSaved: boolean;
+  onChangeNickname: (nextName: string) => void;
+  onCommit: () => void;
+}
+
+function NicknameField({
+  nickname,
+  placeholder,
+  isNicknameRegistered,
+  nicknameError,
+  nicknameSaved,
+  onChangeNickname,
+  onCommit,
+}: NicknameFieldProps) {
+  return (
+    <div className="lobby-inline-group">
+      <div className="lobby-inline-row">
+        <span className="lobby-inline-label">셰프</span>
+        <div className="nickname-row-box">
+          <input
+            type="text"
+            className={`nickname-input${nicknameError ? ' error' : ''}`}
+            value={nickname}
+            maxLength={16}
+            placeholder={placeholder}
+            aria-label="셰프 닉네임"
+            onChange={(e) => onChangeNickname(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                onCommit();
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
+            onClick={onCommit}
+            title={
+              isNicknameRegistered
+                ? '셰프 닉네임 중복 확인 후 수정'
+                : '셰프 닉네임 중복 확인 후 등록'
+            }
+          >
+            {nicknameSaved ? '✓ 완료' : isNicknameRegistered ? '수정' : '등록'}
+          </button>
+        </div>
+      </div>
+      {nicknameError && <div className="nickname-error-msg">🚫 {nicknameError}</div>}
+    </div>
+  );
+}
+
 export function StartOverlay({
   config,
   isInvited,
@@ -151,7 +243,11 @@ export function StartOverlay({
   const [recipeCounts, setRecipeCounts] = useState<Record<string, number>>({});
   const [loadingTab, setLoadingTab] = useState(false);
   const [dbAvgScore, setDbAvgScore] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [expiredByTimer, setExpiredByTimer] = useState(false);
+
+  const handleRoomExpire = useCallback(() => {
+    setExpiredByTimer(true);
+  }, []);
 
   const autoTargetScore = computeAutoTargetScore(
     config.difficultyId,
@@ -182,7 +278,9 @@ export function StartOverlay({
   const remainingAttempts = maxAttempts > 0 ? Math.max(0, maxAttempts - attemptsUsed) : null;
   const isRoomExpired = Boolean(
     roomScoreboard &&
-      (roomScoreboard.room.isExpired || new Date(roomScoreboard.room.expiresAt).getTime() <= nowMs),
+      (roomScoreboard.room.isExpired ||
+        expiredByTimer ||
+        new Date(roomScoreboard.room.expiresAt).getTime() <= Date.now()),
   );
   const isAttemptsExhausted = Boolean(
     lockedByRoom && maxAttempts > 0 && attemptsUsed >= maxAttempts,
@@ -198,10 +296,8 @@ export function StartOverlay({
   const remainingToGoal = goalScore !== undefined ? Math.max(0, goalScore - myCurrentScore) : null;
 
   useEffect(() => {
-    if (!lockedByRoom || !roomScoreboard || isRoomExpired) return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [lockedByRoom, roomScoreboard, isRoomExpired]);
+    setExpiredByTimer(false);
+  }, [roomScoreboard?.room.roomCode, roomScoreboard?.room.expiresAt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -363,11 +459,15 @@ export function StartOverlay({
                 <div className={`invited-status-box${isRoomExpired ? ' danger' : ''}`}>
                   <span className="invited-lock-k">대결 남은 시간</span>
                   <span className="invited-status-val">
-                    {roomScoreboard
-                      ? isRoomExpired
-                        ? '🔒 마감됨'
-                        : `⏱ ${formatRemainingTime(roomScoreboard.room.expiresAt, nowMs)}`
-                      : formatRulesSummary({ ...config.battleRules }).split(' · ')[2]}
+                    {roomScoreboard ? (
+                      <RoomExpiryCountdown
+                        expiresAt={roomScoreboard.room.expiresAt}
+                        isExpired={isRoomExpired}
+                        onExpire={handleRoomExpire}
+                      />
+                    ) : (
+                      formatRulesSummary({ ...config.battleRules }).split(' · ')[2]
+                    )}
                   </span>
                 </div>
 
@@ -400,41 +500,15 @@ export function StartOverlay({
             {battleError && <div className="battle-error-banner">{battleError}</div>}
 
             {/* 셰프 별명 입력 + [등록] (초청 모드에서 유일하게 입력 가능) */}
-            <div className="lobby-inline-group">
-              <div className="lobby-inline-row">
-                <span className="lobby-inline-label">셰프</span>
-                <div className="nickname-row-box">
-                  <input
-                    type="text"
-                    className={`nickname-input${nicknameError ? ' error' : ''}`}
-                    value={nickname}
-                    maxLength={16}
-                    placeholder="별명 입력 후 등록 (최대 16자)"
-                    aria-label="셰프 닉네임"
-                    onChange={(e) => onChangeNickname(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleRegisterClick();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
-                    onClick={handleRegisterClick}
-                    title={
-                      isNicknameRegistered
-                        ? '셰프 별명 중복 확인 후 수정'
-                        : '셰프 별명 중복 확인 후 등록'
-                    }
-                  >
-                    {nicknameSaved ? '✓ 완료' : isNicknameRegistered ? '수정' : '등록'}
-                  </button>
-                </div>
-              </div>
-              {nicknameError && <div className="nickname-error-msg">🚫 {nicknameError}</div>}
-            </div>
+            <NicknameField
+              nickname={nickname}
+              placeholder="별명 입력 후 등록 (최대 16자)"
+              isNicknameRegistered={isNicknameRegistered}
+              nicknameError={nicknameError}
+              nicknameSaved={nicknameSaved}
+              onChangeNickname={onChangeNickname}
+              onCommit={handleRegisterClick}
+            />
 
             {/* 2:2 / 3:3 팀전일 때만 팀 선택 허용 */}
             {isTeamMode && (
@@ -472,41 +546,15 @@ export function StartOverlay({
             {battleError && <div className="battle-error-banner">{battleError}</div>}
 
             {/* 0. 셰프 닉네임 1줄 입력 + [등록] 버튼 */}
-            <div className="lobby-inline-group">
-              <div className="lobby-inline-row">
-                <span className="lobby-inline-label">셰프</span>
-                <div className="nickname-row-box">
-                  <input
-                    type="text"
-                    className={`nickname-input${nicknameError ? ' error' : ''}`}
-                    value={nickname}
-                    maxLength={16}
-                    placeholder="닉네임 입력 (최대 16자)"
-                    aria-label="셰프 닉네임"
-                    onChange={(e) => onChangeNickname(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleRegisterClick();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
-                    onClick={handleRegisterClick}
-                    title={
-                      isNicknameRegistered
-                        ? '셰프 닉네임 중복 확인 후 수정'
-                        : '셰프 닉네임 중복 확인 후 등록'
-                    }
-                  >
-                    {nicknameSaved ? '✓ 완료' : isNicknameRegistered ? '수정' : '등록'}
-                  </button>
-                </div>
-              </div>
-              {nicknameError && <div className="nickname-error-msg">🚫 {nicknameError}</div>}
-            </div>
+            <NicknameField
+              nickname={nickname}
+              placeholder="닉네임 입력 (최대 16자)"
+              isNicknameRegistered={isNicknameRegistered}
+              nicknameError={nicknameError}
+              nicknameSaved={nicknameSaved}
+              onChangeNickname={onChangeNickname}
+              onCommit={handleRegisterClick}
+            />
 
             {/* 1. 테마 + 선택사항 같은 줄 */}
             <div className="lobby-inline-row">

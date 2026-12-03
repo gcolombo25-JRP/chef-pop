@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 interface HudTopProps {
   score: number;
   bestScore: number;
@@ -20,7 +22,7 @@ function formatTime(totalSec: number): string {
   return `${m}:${s}`;
 }
 
-export function HudTop({
+export const HudTop = memo(function HudTop({
   score,
   bestScore,
   targetScore,
@@ -89,4 +91,4 @@ export function HudTop({
       </div>
     </header>
   );
-}
+});

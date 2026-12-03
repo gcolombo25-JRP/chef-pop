@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../game/constants';
 import type { ChefPopEngine } from '../game/engine';
 import type { Point } from '../game/types';
@@ -12,7 +12,7 @@ interface GameCanvasProps {
   onExitToLobby: () => void;
 }
 
-export function GameCanvas({
+export const GameCanvas = memo(function GameCanvas({
   engine,
   toastText,
   toastVisible,
@@ -187,4 +187,4 @@ export function GameCanvas({
       )}
     </main>
   );
-}
+});

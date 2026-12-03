@@ -92,11 +92,51 @@ function drawVinylBubble(
   scale = 1,
   highlight?: { elapsedTime: number; loadPulse: number; phase: number },
 ): void {
-  if (!itemType && !highlight && scale === 1) {
+  if (!itemType) {
     const sprite = getStaticBubbleSprite(themeId, colorId);
     if (sprite) {
-      const half = BUBBLE_RADIUS - 1.2 + BUBBLE_SPRITE_PAD;
-      ctx.drawImage(sprite, x - half, y - half, half * 2, half * 2);
+      if (!highlight) {
+        const half = (BUBBLE_RADIUS - 1.2 + BUBBLE_SPRITE_PAD) * scale;
+        ctx.drawImage(sprite, x - half, y - half, half * 2, half * 2);
+        return;
+      }
+
+      const pulse = Math.pow(0.5 + 0.5 * Math.sin(highlight.elapsedTime * 8.5 + highlight.phase), 1.35);
+      const reactiveScale = scale * (1 + pulse * 0.06 + highlight.loadPulse * 0.09);
+      const r = (BUBBLE_RADIUS - 1.2) * reactiveScale;
+      const half = (BUBBLE_RADIUS - 1.2 + BUBBLE_SPRITE_PAD) * reactiveScale;
+      const col = getThemeColor(themeId, colorId);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      const glowR = r * (1.28 + pulse * 0.14);
+      const halo = ctx.createRadialGradient(0, 0, r * 0.65, 0, 0, glowR);
+      halo.addColorStop(0, hexToRgba(col.glow, 0.42 + pulse * 0.25));
+      halo.addColorStop(0.65, hexToRgba(col.fill, 0.2 + pulse * 0.12));
+      halo.addColorStop(1, hexToRgba(col.glow, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (highlight.loadPulse > 0.02) {
+        const expand = 1 - highlight.loadPulse;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${highlight.loadPulse * 0.85})`;
+        ctx.lineWidth = 2.2 * highlight.loadPulse;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (1 + expand * 0.42), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.drawImage(sprite, -half, -half, half * 2, half * 2);
+
+      const twinkleA = Math.max(0, Math.sin(highlight.elapsedTime * 5.8 + highlight.phase));
+      const twinkleB = Math.max(0, Math.sin(highlight.elapsedTime * 5.8 + highlight.phase + 2.3));
+      drawSparkle(ctx, r * 0.68, -r * 0.64, 5.5 * twinkleA + 1.5, 0.35 + twinkleA * 0.65, '#ffffff');
+      drawSparkle(ctx, -r * 0.72, r * 0.56, 4.2 * twinkleB + 1.0, 0.25 + twinkleB * 0.65, '#fff3b0');
+
+      ctx.restore();
       return;
     }
   }
@@ -1204,12 +1244,13 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.restore();
 
   // 그리드 구슬
+  const hasHighlight = scene.highlightedCells.size > 0;
   for (let r = 0; r < scene.grid.length; r++) {
     for (let c = 0; c < scene.grid[r].length; c++) {
       const cell = scene.grid[r][c];
       if (!cell) continue;
       const { x, y } = gridToPixel(r, c, scene.ceilingY);
-      const isHighlighted = scene.highlightedCells.has(`${r},${c}`);
+      const isHighlighted = hasHighlight && scene.highlightedCells.has(`${r},${c}`);
       drawVinylBubble(
         ctx,
         scene.themeId,

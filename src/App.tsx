@@ -626,6 +626,10 @@ export function App() {
     [engine],
   );
 
+  const handleResumeGame = useCallback(() => {
+    engine.resumeGame();
+  }, [engine]);
+
   const handleToggleBgm = useCallback(() => {
     setAudioPrefs((prev) => {
       const nextMuted = !prev.bgmMuted;
@@ -749,7 +753,7 @@ export function App() {
             toastText={toastText}
             toastVisible={toastVisible}
             isPaused={hud.isPaused}
-            onResume={() => engine.resumeGame()}
+            onResume={handleResumeGame}
             onExitToLobby={handleExitGame}
           />
 

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { ItemDef } from '../game/types';
 
 interface HudBottomProps {
@@ -6,7 +7,7 @@ interface HudBottomProps {
   onUseItem: (idx: 0 | 1) => void;
 }
 
-export function HudBottom({ gaugePct, items, onUseItem }: HudBottomProps) {
+export const HudBottom = memo(function HudBottom({ gaugePct, items, onUseItem }: HudBottomProps) {
   return (
     <footer className="hud-bottom">
       <div className="gauge-wrap">
@@ -43,4 +44,4 @@ export function HudBottom({ gaugePct, items, onUseItem }: HudBottomProps) {
       </div>
     </footer>
   );
-}
+});

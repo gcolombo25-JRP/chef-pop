@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   BattleDurationMinutes,
   BattleMaxAttempts,
@@ -28,16 +28,21 @@ const LOCAL_ROOM_ATTEMPTS_KEY = 'chef_pop_local_room_attempts';
 const CHEF_POP_SCHEMA = 'chef_pop';
 
 let cachedClient: SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null = null;
+let clientPromise: Promise<SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null> | null = null;
 
-function getClient(): SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null {
+async function getClient(): Promise<SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null> {
   if (!isSupabaseConfigured) return null;
-  if (!cachedClient) {
-    cachedClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      db: { schema: CHEF_POP_SCHEMA },
-      auth: { persistSession: false, autoRefreshToken: false },
+  if (cachedClient) return cachedClient;
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js').then(({ createClient }) => {
+      cachedClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        db: { schema: CHEF_POP_SCHEMA },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      return cachedClient;
     });
   }
-  return cachedClient;
+  return clientPromise;
 }
 
 export interface PlayerProfile {
@@ -322,7 +327,7 @@ export interface NicknameSyncResult {
 
 export async function syncPlayerNickname(profile: PlayerProfile): Promise<NicknameSyncResult> {
   const clean = sanitizeNickname(profile.nickname);
-  const client = getClient();
+  const client = await getClient();
   if (!client) {
     return { ok: true, nickname: clean };
   }
@@ -358,7 +363,7 @@ export async function createBattleRoom(
   roomCode: string,
   seed: number,
 ): Promise<BattleRoomInfo | null> {
-  const client = getClient();
+  const client = await getClient();
   if (!client) return null;
 
   try {
@@ -402,7 +407,7 @@ export async function createBattleRoom(
 export async function fetchBattleRoomScoreboard(
   roomCode: string,
 ): Promise<BattleRoomScoreboard | null> {
-  const client = getClient();
+  const client = await getClient();
   if (!client || !roomCode) return null;
 
   try {
@@ -422,7 +427,7 @@ export async function startBattleAttempt(
   rules: BattleRules,
   team?: BattleTeam,
 ): Promise<StartAttemptResult> {
-  const client = getClient();
+  const client = await getClient();
   if (!client) {
     // 오프라인/로컬 폴백에서도 도전 횟수 규칙을 로컬에서 공정하게 적용
     const used = getLocalRoomAttempts(roomCode);
@@ -509,7 +514,7 @@ export async function submitGameRecord(
   saveLocalHistory(summary, battleContext?.roomCode);
   saveLocalRecipeCollection(summary.themeId, summary.completedRecipeIds);
 
-  const client = getClient();
+  const client = await getClient();
   if (!client) {
     return {
       synced: false,
@@ -606,7 +611,7 @@ export async function fetchLeaderboard(
   difficultyId: DifficultyId,
   limit = 10,
 ): Promise<LeaderboardEntry[]> {
-  const client = getClient();
+  const client = await getClient();
   if (!client) return [];
 
   try {
@@ -631,7 +636,7 @@ export async function fetchLeaderboard(
 }
 
 export async function fetchSeedRanking(seed: number, limit = 20): Promise<LeaderboardEntry[]> {
-  const client = getClient();
+  const client = await getClient();
   if (!client || !seed) return [];
 
   try {
@@ -659,7 +664,7 @@ export async function fetchPlayerRecentRecords(
   limit = 15,
 ): Promise<GameRecordRow[]> {
   const local = loadLocalHistory();
-  const client = getClient();
+  const client = await getClient();
   if (!client) return local;
 
   try {
@@ -698,7 +703,7 @@ export async function fetchDifficultyAverageScore(
   themeId: ThemeId,
   difficultyId: DifficultyId,
 ): Promise<number | null> {
-  const client = getClient();
+  const client = await getClient();
   if (!client) return null;
 
   try {
@@ -723,7 +728,7 @@ export async function fetchPlayerRecipeCollection(
   themeId: ThemeId,
 ): Promise<Record<string, number>> {
   const local = loadLocalRecipeCollection(themeId);
-  const client = getClient();
+  const client = await getClient();
   if (!client) return local;
 
   try {
@@ -861,7 +866,7 @@ export async function fetchAdminGameStats(
     };
   }
 
-  const client = getClient();
+  const client = await getClient();
   const sinceIso = getPeriodStartIso(period);
 
   // 오프라인/로컬 폴백
@@ -1129,7 +1134,7 @@ export async function fetchPlayerAccessDetail(
     };
   }
 
-  const client = getClient();
+  const client = await getClient();
   if (!client) {
     const rows = loadLocalHistory();
     const profile = getOrCreatePlayerProfile();

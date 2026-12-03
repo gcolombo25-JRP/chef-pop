@@ -57,24 +57,40 @@ body,
     inset 0 0 25px rgba(255, 215, 0, 0.2);
 }
 
-.app-shell.urgent {
+.app-shell.urgent,
+.app-shell.critical {
   border-color: #ff3b5c;
-  animation: shellUrgentPulse 0.9s infinite alternate;
+}
+
+.app-shell.urgent::after,
+.app-shell.critical::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 20;
+  box-shadow:
+    0 0 46px rgba(255, 30, 66, 0.78),
+    inset 0 0 24px rgba(255, 59, 92, 0.28);
+  animation: shellUrgentOpacity 0.9s infinite alternate;
+  will-change: opacity;
 }
 
 .app-shell.critical {
   border-color: #ff1e42;
-  animation: shellUrgentPulse 0.42s infinite alternate;
 }
 
-@keyframes shellUrgentPulse {
+.app-shell.critical::after {
+  animation-duration: 0.42s;
+}
+
+@keyframes shellUrgentOpacity {
   from {
-    box-shadow: 0 0 22px rgba(255, 59, 92, 0.35);
+    opacity: 0.35;
   }
   to {
-    box-shadow:
-      0 0 46px rgba(255, 30, 66, 0.78),
-      inset 0 0 24px rgba(255, 59, 92, 0.25);
+    opacity: 1;
   }
 }
 
@@ -2789,9 +2805,9 @@ body,
 .pause-board-cover {
   position: absolute;
   inset: 0;
-  background: rgba(7, 10, 22, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(7, 10, 22, 0.95);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   justify-content: center;
   align-items: center;
