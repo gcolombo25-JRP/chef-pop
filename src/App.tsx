@@ -681,6 +681,7 @@ export function App() {
           battleError={battleError}
           playerId={playerProfile.id}
           nickname={nicknameInput}
+          isNicknameRegistered={playerProfile.nickname !== '익명 셰프'}
           nicknameError={nicknameError}
           nicknameSaved={nicknameSaved}
           dataRefreshKey={dataRefreshKey}

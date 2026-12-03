@@ -47,6 +47,7 @@ interface StartOverlayProps {
   battleError: string | null;
   playerId: string;
   nickname: string;
+  isNicknameRegistered: boolean;
   nicknameError: string | null;
   nicknameSaved: boolean;
   dataRefreshKey: number;
@@ -112,6 +113,7 @@ export function StartOverlay({
   battleError,
   playerId,
   nickname,
+  isNicknameRegistered,
   nicknameError,
   nicknameSaved,
   dataRefreshKey,
@@ -289,11 +291,13 @@ export function StartOverlay({
                 {fullscreenActive ? '🗗 축소' : '⛶ 전체'}
               </button>
             )}
+          </div>
+          <div className="start-title-wrap">
+            <h1 className="game-title">스냅팝 90</h1>
             {lockedByRoom && config.roomCode && (
               <span className="invite-seed-badge">⚔️ 방 #{config.roomCode}</span>
             )}
           </div>
-          <h1 className="game-title">스냅팝 90</h1>
         </div>
 
         {/* 초청장 대결방 입장 시: 조건 변경 불가 + 고정 조건 요약 카드만 표시 */}
@@ -419,9 +423,13 @@ export function StartOverlay({
                     type="button"
                     className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
                     onClick={handleRegisterClick}
-                    title="셰프 별명 중복 확인 후 등록"
+                    title={
+                      isNicknameRegistered
+                        ? '셰프 별명 중복 확인 후 수정'
+                        : '셰프 별명 중복 확인 후 등록'
+                    }
                   >
-                    {nicknameSaved ? '✓ 완료' : '등록'}
+                    {nicknameSaved ? '✓ 완료' : isNicknameRegistered ? '수정' : '등록'}
                   </button>
                 </div>
               </div>
@@ -487,9 +495,13 @@ export function StartOverlay({
                     type="button"
                     className={`nick-register-btn${nicknameSaved ? ' saved' : ''}`}
                     onClick={handleRegisterClick}
-                    title="셰프 닉네임 중복 확인 후 등록"
+                    title={
+                      isNicknameRegistered
+                        ? '셰프 닉네임 중복 확인 후 수정'
+                        : '셰프 닉네임 중복 확인 후 등록'
+                    }
                   >
-                    {nicknameSaved ? '✓ 완료' : '등록'}
+                    {nicknameSaved ? '✓ 완료' : isNicknameRegistered ? '수정' : '등록'}
                   </button>
                 </div>
               </div>
