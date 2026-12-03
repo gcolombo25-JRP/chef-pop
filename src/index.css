@@ -1226,24 +1226,24 @@ body,
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 16px;
+  padding: 8px;
   z-index: 40;
 }
 
 .kakao-modal-sheet {
   width: 100%;
-  max-width: 390px;
-  max-height: 94%;
+  max-width: 400px;
+  max-height: calc(100% - 8px);
   overflow-y: auto;
   touch-action: pan-y;
   background: #121830;
   border: 1.5px solid rgba(254, 229, 0, 0.38);
   border-radius: 20px;
-  padding: 14px;
+  padding: 12px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .kakao-modal-top {
@@ -3219,4 +3219,155 @@ body,
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+}
+
+/* ==========================================
+   폰 화면 높이 최적화 & 전체 글씨 최대화 패치
+   ========================================== */
+.stats-modal-sheet {
+  max-width: 460px;
+  height: calc(100% - 6px);
+  max-height: calc(100% - 6px);
+  overflow: hidden;
+  padding: 10px 11px;
+  gap: 6px;
+}
+
+.stats-modal-sheet .kakao-modal-top {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.stats-modal-sheet .kakao-modal-title {
+  font-size: 17px;
+}
+
+.stats-modal-sheet .lb-filter-row {
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.stats-modal-sheet .lb-filter-btn {
+  padding: 6px 4px;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.stats-modal-sheet .stats-tab-row {
+  flex-shrink: 0;
+  margin-bottom: 2px;
+}
+
+.stats-modal-sheet .stats-tab-btn {
+  padding: 7px 6px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.stats-modal-sheet .stats-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 2px;
+}
+
+.stats-modal-sheet .btn-lb-close {
+  flex-shrink: 0;
+  padding: 11px 14px;
+  font-size: 16.5px;
+  font-weight: 900;
+}
+
+.stats-kpi-k {
+  font-size: 12.5px;
+}
+
+.stats-kpi-v {
+  font-size: 15.5px;
+}
+
+.stats-sub-title {
+  font-size: 14.5px;
+}
+
+.stats-reason-row {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.stats-table {
+  font-size: 13.5px;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 6px 4px;
+}
+
+.stats-search-input,
+.stats-sort-select {
+  font-size: 14px;
+  padding: 9px 10px;
+}
+
+.stats-user-hint,
+.stats-empty-mini {
+  font-size: 13.5px;
+}
+
+.stats-user-main strong {
+  font-size: 15.5px;
+}
+
+.stats-user-main span {
+  font-size: 13px;
+}
+
+.stats-user-score {
+  font-size: 16px;
+}
+
+.stats-back-btn {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+
+/* 모든 화면 버튼·라벨 글자 크기 보강 */
+.leaderboard-modal-sheet {
+  overflow: hidden;
+}
+
+.leaderboard-modal-sheet .lb-rank-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.lb-filter-btn {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.btn-lb-close {
+  flex-shrink: 0;
+  font-size: 16.5px;
+  font-weight: 900;
+}
+
+.rank-name,
+.rank-score,
+.rank-no {
+  font-size: 15px;
+}
+
+.recipe-name {
+  font-size: 16.5px;
+}
+
+.recipe-chip {
+  font-size: 14px;
+}
+
+.item-slot-tag {
+  font-size: 14.5px;
 }

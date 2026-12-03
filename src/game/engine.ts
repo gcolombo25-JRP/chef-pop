@@ -547,7 +547,7 @@ export class ChefPopEngine {
     this.items[idx] = null;
     this.currentBall.itemType = item.type;
     this.refreshHighlightedCells(true);
-    this.sfx.itemEquip();
+    this.sfx.itemEquip(item.type);
     this.sfx.speakIngredient(item.label, true, true);
     this.popups.push({
       x: LAUNCHER_X,
@@ -945,7 +945,7 @@ export class ChefPopEngine {
       this.gauge -= gaugeMax;
       const gained = ITEM_TYPES[Math.floor(this.rng() * ITEM_TYPES.length)];
       this.items[emptyIdx] = gained;
-      this.sfx.itemGain();
+      this.sfx.itemGain(gained.type);
       this.callbacks.onToast(`🎁 ${gained.icon} ${gained.label} 충전 완료! 하단 슬롯 클릭`);
       this.popups.push({
         x: LAUNCHER_X,

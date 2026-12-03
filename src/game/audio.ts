@@ -1,4 +1,5 @@
 import { ProceduralBgm, type BgmMode } from './bgm';
+import type { ItemType } from './types';
 
 type AudioContextCtor = typeof AudioContext;
 
@@ -406,22 +407,48 @@ export class SoundManager {
     this.playToneAt(690, 'triangle', now + 0.035, 0.06, 0.09, 820);
   }
 
-  /** 아이템 획득 띠링~ (조준 중에도 잘 들리는 밝은 3화음 차임) */
-  public itemGain(): void {
+  /** 아이템별 충전 완료 소리 (폭탄 / 무지개 / 레이저 구분) */
+  public itemGain(itemType?: ItemType): void {
     if (!this.ctx || this.prefs.sfxMuted) return;
     const now = this.ctx.currentTime;
-    this.playToneAt(1046.5, 'sine', now, 0.1, 0.16); // C6
-    this.playToneAt(1318.51, 'triangle', now + 0.055, 0.12, 0.16); // E6
-    this.playToneAt(1567.98, 'triangle', now + 0.11, 0.14, 0.17); // G6
-    this.playToneAt(2093.0, 'sine', now + 0.17, 0.24, 0.15); // C7
+    if (itemType === 'bomb') {
+      // 폭탄: 묵직한 저음 펌프 + 힘찬 상승 차임
+      this.playToneAt(165, 'triangle', now, 0.14, 0.18, 95);
+      this.playToneAt(523.25, 'triangle', now + 0.06, 0.11, 0.15);
+      this.playToneAt(783.99, 'sine', now + 0.13, 0.2, 0.16);
+    } else if (itemType === 'laser') {
+      // 레이저: 날카로운 전자 스윕 + 하이 핑
+      this.playToneAt(640, 'sawtooth', now, 0.14, 0.08, 2100);
+      this.playToneAt(1760, 'sine', now + 0.09, 0.12, 0.14);
+      this.playToneAt(2349.32, 'sine', now + 0.16, 0.2, 0.14);
+    } else if (itemType === 'rainbow') {
+      // 무지개: 반짝이는 5음 아르페지오
+      const notes = [1046.5, 1174.66, 1318.51, 1567.98, 2093.0];
+      notes.forEach((hz, i) => {
+        this.playToneAt(hz, 'sine', now + i * 0.045, i === 4 ? 0.22 : 0.1, 0.14);
+      });
+    } else {
+      this.playToneAt(1046.5, 'sine', now, 0.1, 0.16);
+      this.playToneAt(1318.51, 'triangle', now + 0.055, 0.12, 0.16);
+      this.playToneAt(1567.98, 'triangle', now + 0.11, 0.14, 0.17);
+      this.playToneAt(2093.0, 'sine', now + 0.17, 0.24, 0.15);
+    }
   }
 
   /** 특수탄 장착 파워업 */
-  public itemEquip(): void {
+  public itemEquip(itemType?: ItemType): void {
     if (!this.ctx || this.prefs.sfxMuted) return;
     const now = this.ctx.currentTime;
-    this.playToneAt(523.25, 'triangle', now, 0.08, 0.1, 783.99);
-    this.playToneAt(1046.5, 'sine', now + 0.06, 0.14, 0.11);
+    if (itemType === 'bomb') {
+      this.playToneAt(220, 'triangle', now, 0.1, 0.14, 440);
+      this.playToneAt(659.25, 'sine', now + 0.06, 0.14, 0.12);
+    } else if (itemType === 'laser') {
+      this.playToneAt(880, 'sawtooth', now, 0.09, 0.07, 1960);
+      this.playToneAt(1975.53, 'sine', now + 0.06, 0.14, 0.12);
+    } else {
+      this.playToneAt(523.25, 'triangle', now, 0.08, 0.1, 783.99);
+      this.playToneAt(1046.5, 'sine', now + 0.06, 0.14, 0.11);
+    }
   }
 
   /** 레시피 요리 완성 축하 팡파르 */

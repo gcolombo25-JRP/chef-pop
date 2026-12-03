@@ -1293,7 +1293,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     );
   }
   ctx.save();
-  ctx.font = '900 13px sans-serif';
+  ctx.font = '900 14.5px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#00e5ff';
@@ -1325,7 +1325,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     );
     ctx.save();
     ctx.fillStyle = '#ffe066';
-    ctx.font = '900 12px sans-serif';
+    ctx.font = '900 13.5px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('🔄 교체', SWAP_PREVIEW_X, swapPreviewY + 29);
@@ -1379,8 +1379,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-      ctx.font = '800 11px sans-serif';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.font = '900 13px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${i + 1}`, sx, sy);
@@ -1388,8 +1388,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   }
 
   ctx.fillStyle =
-    scene.items[0] || scene.items[1] ? '#5cecff' : 'rgba(148, 163, 184, 0.65)';
-  ctx.font = '900 11.5px sans-serif';
+    scene.items[0] || scene.items[1] ? '#5cecff' : 'rgba(148, 163, 184, 0.72)';
+  ctx.font = '900 13px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
