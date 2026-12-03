@@ -628,10 +628,17 @@ export class ChefPopEngine {
 
     if (dy > 25) {
       this.isAiming = false;
+      this.aimAngle = -Math.PI / 2;
       return;
     }
 
     this.isAiming = true;
+    // 발사대(현재 볼) 위를 직접 누르면 디폴트 정면(-90°) 유지
+    if (Math.hypot(dx, dy) < 34) {
+      this.aimAngle = -Math.PI / 2;
+      return;
+    }
+
     let angle = Math.atan2(dy, dx);
     const minA = -Math.PI + 0.21;
     const maxA = -0.21;
@@ -1073,7 +1080,7 @@ export class ChefPopEngine {
           bestCluster = cl;
         }
       }
-      if (bestCluster.length >= 3) {
+      if (bestCluster.length >= 2) {
         hitBlinkingHint = bestCluster.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
         const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
         this.popCells(bestCluster, false, true);
@@ -1088,13 +1095,18 @@ export class ChefPopEngine {
         );
         poppedAnything = true;
       } else {
+        // 인접한 동일 색이 없어도 무지개 탄 자체 + 주변 1칸은 무조건 터뜨려 불발 방지
+        const splashCells: CellCoord[] = [[r, c]];
         for (const [nr, nc] of getNeighbors(r, c)) {
-          const neighbor = this.grid[nr]?.[nc];
-          if (neighbor) {
-            this.grid[r][c] = { color: neighbor.color };
-            break;
+          if (this.grid[nr]?.[nc]) {
+            splashCells.push([nr, nc]);
           }
         }
+        this.popCells(splashCells, false, true);
+        this.sfx.pop(this.combo + 1);
+        this.shakeTime = 0.08;
+        this.addScore(splashCells.length * 100, x, y, '🌈', 1);
+        poppedAnything = true;
       }
     } else {
       const cluster = getSameColorCluster(this.grid, r, c, color);
