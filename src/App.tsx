@@ -48,6 +48,7 @@ import {
   createBattleRoom,
   describeRejectReason,
   fetchBattleRoomScoreboard,
+  fetchPlayerNickname,
   fetchSeedRanking,
   getOrCreatePlayerProfile,
   isSupabaseConfigured,
@@ -77,6 +78,21 @@ export function App() {
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [nicknameSaved, setNicknameSaved] = useState(false);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
+
+  // 앱 시작 시 서버에 등록된 내 실제 닉네임과 로컬 닉네임 불일치 자동 동기화
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void fetchPlayerNickname(playerProfile.id).then((serverName) => {
+      if (cancelled || !serverName || serverName === playerProfile.nickname) return;
+      const synced = saveNicknameLocally(serverName);
+      setPlayerProfile((prev) => ({ ...prev, nickname: synced }));
+      setNicknameInput(synced);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [playerProfile.id]);
 
   const [roomScoreboard, setRoomScoreboard] = useState<BattleRoomScoreboard | null>(null);
   const [battleError, setBattleError] = useState<string | null>(null);

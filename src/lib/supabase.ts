@@ -325,6 +325,22 @@ export interface NicknameSyncResult {
   message?: string;
 }
 
+export async function fetchPlayerNickname(playerId: string): Promise<string | null> {
+  const client = await getClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from('players')
+      .select('nickname')
+      .eq('id', playerId)
+      .maybeSingle();
+    if (error || !data?.nickname) return null;
+    return sanitizeNickname(String(data.nickname));
+  } catch {
+    return null;
+  }
+}
+
 export async function syncPlayerNickname(profile: PlayerProfile): Promise<NicknameSyncResult> {
   const clean = sanitizeNickname(profile.nickname);
   const client = await getClient();
@@ -338,10 +354,14 @@ export async function syncPlayerNickname(profile: PlayerProfile): Promise<Nickna
     });
     if (error) {
       console.warn('[ChefPop] upsert_player error:', error.code, error.message);
+      const isAmbiguous =
+        error.code === '42702' || String(error.message ?? '').toLowerCase().includes('ambiguous');
       return {
         ok: false,
         nickname: clean,
-        message: '닉네임 저장 중 오류가 발생했습니다.',
+        message: isAmbiguous
+          ? 'DB 함수(upsert_player) 업데이트가 필요합니다. SQL을 다시 실행해 주세요.'
+          : '닉네임 저장 중 오류가 발생했습니다.',
       };
     }
     const row = Array.isArray(data) ? data[0] : data;

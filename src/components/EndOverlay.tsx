@@ -114,34 +114,28 @@ export function EndOverlay({
   return (
     <div className="overlay">
       <div className="overlay-inner">
-        {/* 상단 결과 영역 (더 크고 선명하게) */}
-        <div className="title-badge end-reason-badge">{summary.reason}</div>
-        <div className="end-meta-pills">
-          <span>
-            {theme.icon} {theme.label}
-          </span>
-          <span>·</span>
-          <span>
-            {diff.icon} {diff.label}
-          </span>
-          {summary.playMode === 'battle' && (
-            <>
-              <span>·</span>
-              <span>
-                {sub?.icon} {sub?.label}
-              </span>
-            </>
-          )}
+        {/* 상단 결과 요약 카드 (컴팩트 1블록) */}
+        <div className="end-hero-card">
+          <div className="end-hero-top">
+            <span className="title-badge end-reason-badge">{summary.reason}</span>
+            <span className="end-meta-pills">
+              {theme.icon} {theme.label} · {diff.icon} {diff.label}
+              {summary.playMode === 'battle' && sub ? ` · ${sub.icon} ${sub.label}` : ''}
+            </span>
+          </div>
+          <div className="end-hero-score-row">
+            <span className="end-heading end-heading-lg">최종 점수</span>
+            <span className="result-score result-score-xl">
+              {summary.finalScore.toLocaleString()}점
+            </span>
+          </div>
+          <div className="new-record new-record-lg">
+            {summary.isNewRecord
+              ? '🎉 NEW BEST! 최고 기록 경신!'
+              : `🏆 최고 기록: ${summary.bestScore.toLocaleString()}점`}
+          </div>
+          {renderSyncBadge()}
         </div>
-        <h2 className="end-heading end-heading-lg">최종 점수</h2>
-        <div className="result-score result-score-xl">{summary.finalScore.toLocaleString()}점</div>
-        <div className="new-record new-record-lg">
-          {summary.isNewRecord
-            ? '🎉 NEW BEST! 최고 기록을 경신했습니다!'
-            : `🏆 최고 기록: ${summary.bestScore.toLocaleString()}점`}
-        </div>
-
-        {renderSyncBadge()}
 
         {/* 성공한 레시피 목록 */}
         <div className="end-detail-card">
