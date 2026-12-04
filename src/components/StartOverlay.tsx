@@ -37,6 +37,7 @@ import {
   type GameRecordRow,
   type LeaderboardEntry,
 } from '../lib/supabase';
+import { CURRENT_APP_VERSION } from '../lib/versionCheck';
 import { BattleScoreboard } from './BattleScoreboard';
 import { IngredientIcon } from './IngredientIcon';
 
@@ -390,6 +391,9 @@ export function StartOverlay({
           </div>
           <div className="start-title-wrap">
             <h1 className="game-title">스냅팝 90</h1>
+            <span className="version-badge" title={`현재 앱 버전 ${CURRENT_APP_VERSION}`}>
+              Ver {CURRENT_APP_VERSION}
+            </span>
             {lockedByRoom && config.roomCode && (
               <span className="invite-seed-badge">⚔️ 방 #{config.roomCode}</span>
             )}

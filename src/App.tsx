@@ -60,6 +60,7 @@ import {
   type LeaderboardEntry,
   type SubmitRecordResult,
 } from './lib/supabase';
+import { fetchLatestAppVersion, reloadWithVersionBust } from './lib/versionCheck';
 
 export function App() {
   const [initialInvite] = useState(() => parseInviteFromUrl());
@@ -157,6 +158,57 @@ export function App() {
 
   const [hud, setHud] = useState<HudSnapshot>(() => engine.getHudSnapshot());
   const [audioPrefs, setAudioPrefs] = useState(() => engine.getAudioPrefs());
+  const hudStateRef = useRef(hud.state);
+  const pendingUpdateVerRef = useRef<string | null>(null);
+  hudStateRef.current = hud.state;
+
+  // 폰/PC 캐시 불일치 방지: 진입·복귀·주기적 버전 확인 후 대기 화면에서 자동 업데이트
+  useEffect(() => {
+    let checking = false;
+    const checkVersion = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const latest = await fetchLatestAppVersion();
+        if (!latest) return;
+        if (hudStateRef.current === 'idle') {
+          reloadWithVersionBust(latest);
+        } else if (pendingUpdateVerRef.current !== latest) {
+          pendingUpdateVerRef.current = latest;
+          showToast(`🔄 새 버전(${latest})이 있습니다. 종료 후 자동 업데이트됩니다.`);
+        }
+      } finally {
+        checking = false;
+      }
+    };
+
+    void checkVersion();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void checkVersion();
+      }
+    };
+    const onFocus = () => {
+      void checkVersion();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    const intervalId = window.setInterval(() => {
+      void checkVersion();
+    }, 180_000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [showToast]);
+
+  useEffect(() => {
+    if (hud.state === 'idle' && pendingUpdateVerRef.current) {
+      reloadWithVersionBust(pendingUpdateVerRef.current);
+    }
+  }, [hud.state]);
 
   useEffect(() => {
     engine.setCallbacks({
