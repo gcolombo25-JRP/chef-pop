@@ -435,19 +435,22 @@ export class SoundManager {
     }
   }
 
-  /** 특수탄 장착 파워업 */
+  /** 특수탄 발사대 장착 파워업 (크고 또렷한 장착음) */
   public itemEquip(itemType?: ItemType): void {
     if (!this.ctx || this.prefs.sfxMuted) return;
     const now = this.ctx.currentTime;
     if (itemType === 'bomb') {
-      this.playToneAt(220, 'triangle', now, 0.1, 0.14, 440);
-      this.playToneAt(659.25, 'sine', now + 0.06, 0.14, 0.12);
+      this.playToneAt(185, 'triangle', now, 0.14, 0.34, 420);
+      this.playToneAt(523.25, 'triangle', now + 0.045, 0.14, 0.28);
+      this.playToneAt(783.99, 'sine', now + 0.09, 0.2, 0.3);
     } else if (itemType === 'laser') {
-      this.playToneAt(880, 'sawtooth', now, 0.09, 0.07, 1960);
-      this.playToneAt(1975.53, 'sine', now + 0.06, 0.14, 0.12);
+      this.playToneAt(760, 'sawtooth', now, 0.12, 0.2, 2200);
+      this.playToneAt(1567.98, 'triangle', now + 0.05, 0.14, 0.26);
+      this.playToneAt(2349.32, 'sine', now + 0.095, 0.2, 0.28);
     } else {
-      this.playToneAt(523.25, 'triangle', now, 0.08, 0.1, 783.99);
-      this.playToneAt(1046.5, 'sine', now + 0.06, 0.14, 0.11);
+      this.playToneAt(587.33, 'triangle', now, 0.1, 0.28, 880);
+      this.playToneAt(880, 'triangle', now + 0.045, 0.12, 0.28);
+      this.playToneAt(1318.51, 'sine', now + 0.09, 0.2, 0.3);
     }
   }
 

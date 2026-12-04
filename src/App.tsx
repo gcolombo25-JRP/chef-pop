@@ -51,6 +51,7 @@ import {
   fetchSeedRanking,
   getOrCreatePlayerProfile,
   isSupabaseConfigured,
+  sanitizeNickname,
   saveNicknameLocally,
   startBattleAttempt,
   submitGameRecord,
@@ -264,7 +265,7 @@ export function App() {
 
   const handleCommitNickname = useCallback(
     async (rawName: string): Promise<boolean> => {
-      const clean = saveNicknameLocally(rawName);
+      const clean = sanitizeNickname(rawName);
       setNicknameError(null);
       const res = await syncPlayerNickname({ ...playerProfile, nickname: clean });
       if (!res.ok) {

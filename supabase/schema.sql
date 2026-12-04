@@ -235,20 +235,20 @@ begin
         last_played_at = now();
 
   -- 기존 플레이 기록 · 대결방 시도 · 방장 표시 이름까지 즉시 소급 반영
-  update chef_pop.game_records
+  update chef_pop.game_records as gr
   set nickname = v_clean_name
-  where player_id = p_player_id
-    and nickname <> v_clean_name;
+  where gr.player_id = p_player_id
+    and gr.nickname <> v_clean_name;
 
-  update chef_pop.battle_attempts
+  update chef_pop.battle_attempts as ba
   set nickname = v_clean_name
-  where player_id = p_player_id
-    and nickname <> v_clean_name;
+  where ba.player_id = p_player_id
+    and ba.nickname <> v_clean_name;
 
-  update chef_pop.battle_rooms
+  update chef_pop.battle_rooms as br
   set host_nickname = v_clean_name
-  where host_player_id = p_player_id
-    and host_nickname <> v_clean_name;
+  where br.host_player_id = p_player_id
+    and br.host_nickname <> v_clean_name;
 
   return query select true, v_clean_name, null::text;
 end;

@@ -611,6 +611,21 @@ export class ChefPopEngine {
     }
   }
 
+  public handlePointerHover(pos: Point): void {
+    if (this.state !== 'playing' || this.paused || this.projectile || this.isAiming) return;
+    if (pos.y >= this.launcherY - 26) {
+      this.aimAngle = -Math.PI / 2;
+      return;
+    }
+    this.aimAngle = this.computeAimAngle(pos);
+  }
+
+  public handlePointerLeave(): void {
+    if (!this.isAiming) {
+      this.aimAngle = -Math.PI / 2;
+    }
+  }
+
   public handlePointerUp(): void {
     if (this.isAiming) {
       this.fireBubble();
@@ -622,8 +637,31 @@ export class ChefPopEngine {
     this.aimAngle = -Math.PI / 2;
   }
 
-  private updateAim(pos: Point): void {
+  private computeAimAngle(pos: Point): number {
     const dx = pos.x - LAUNCHER_X;
+    const dy = pos.y - this.launcherY;
+
+    // 발사대(현재 볼) 위를 직접 가리키면 디폴트 정면(-90°) 유지
+    if (Math.hypot(dx, dy) < 34) {
+      return -Math.PI / 2;
+    }
+
+    // 좌/우 벽 가장자리를 명시적으로 조준했을 때만 급격한 벽 반사 각도 허용
+    const isExplicitWallAim = pos.x <= 56 || pos.x >= CANVAS_WIDTH - 56;
+    const minMargin = isExplicitWallAim ? 0.21 : 0.52;
+    const minA = -Math.PI + minMargin;
+    const maxA = -minMargin;
+
+    let angle = Math.atan2(dy, dx);
+    if (angle > 0) {
+      angle = dx >= 0 ? maxA : minA;
+    } else {
+      angle = Math.max(minA, Math.min(maxA, angle));
+    }
+    return angle;
+  }
+
+  private updateAim(pos: Point): void {
     const dy = pos.y - this.launcherY;
 
     if (dy > 25) {
@@ -633,21 +671,13 @@ export class ChefPopEngine {
     }
 
     this.isAiming = true;
-    // 발사대(현재 볼) 위를 직접 누르면 디폴트 정면(-90°) 유지
-    if (Math.hypot(dx, dy) < 34) {
+    // 발사대 하단 경계 이내에서는 조준선을 정 중앙(-90°)에 유지
+    if (pos.y >= this.launcherY - 26) {
       this.aimAngle = -Math.PI / 2;
       return;
     }
 
-    let angle = Math.atan2(dy, dx);
-    const minA = -Math.PI + 0.21;
-    const maxA = -0.21;
-    if (angle > 0) {
-      angle = dx >= 0 ? maxA : minA;
-    } else {
-      angle = Math.max(minA, Math.min(maxA, angle));
-    }
-    this.aimAngle = angle;
+    this.aimAngle = this.computeAimAngle(pos);
   }
 
   private fireBubble(): void {

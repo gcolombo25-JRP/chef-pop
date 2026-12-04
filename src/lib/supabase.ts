@@ -337,7 +337,12 @@ export async function syncPlayerNickname(profile: PlayerProfile): Promise<Nickna
       p_nickname: clean,
     });
     if (error) {
-      return { ok: false, nickname: clean, message: '닉네임 저장 중 오류가 발생했습니다.' };
+      console.warn('[ChefPop] upsert_player error:', error.code, error.message);
+      return {
+        ok: false,
+        nickname: clean,
+        message: '닉네임 저장 중 오류가 발생했습니다.',
+      };
     }
     const row = Array.isArray(data) ? data[0] : data;
     if (row && row.ok === false && row.reason === 'DUPLICATE_NICKNAME') {

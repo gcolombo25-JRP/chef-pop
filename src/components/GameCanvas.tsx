@@ -83,9 +83,20 @@ export const GameCanvas = memo(function GameCanvas({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (activePointerId !== e.pointerId) return;
-      e.preventDefault();
-      engine.handlePointerMove(toCanvasPoint(e.clientX, e.clientY));
+      if (activePointerId === e.pointerId) {
+        e.preventDefault();
+        engine.handlePointerMove(toCanvasPoint(e.clientX, e.clientY));
+        return;
+      }
+      if (activePointerId === null && e.pointerType === 'mouse') {
+        engine.handlePointerHover(toCanvasPoint(e.clientX, e.clientY));
+      }
+    };
+
+    const onPointerLeave = (e: PointerEvent) => {
+      if (activePointerId === null && e.pointerType === 'mouse') {
+        engine.handlePointerLeave();
+      }
     };
 
     const onPointerUp = (e: PointerEvent) => {
@@ -110,6 +121,7 @@ export const GameCanvas = memo(function GameCanvas({
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+    canvas.addEventListener('pointerleave', onPointerLeave);
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
@@ -154,6 +166,7 @@ export const GameCanvas = memo(function GameCanvas({
       }
       ro?.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
