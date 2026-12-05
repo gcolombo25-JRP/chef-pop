@@ -164,8 +164,8 @@ function NicknameField({
 }: NicknameFieldProps) {
   return (
     <div className="lobby-inline-group">
-      <div className="lobby-inline-row">
-        <span className="lobby-inline-label">셰프</span>
+      <div className="lobby-inline-row nick-row">
+        <span className="lobby-inline-label">셰프 별명</span>
         <div className="nickname-row-box">
           <input
             type="text"

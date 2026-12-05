@@ -28,10 +28,10 @@ body,
 .app-shell {
   position: relative;
   width: 100%;
-  max-width: 430px;
+  max-width: 480px;
   height: 100%;
   height: 100dvh;
-  max-height: 860px;
+  max-height: 100dvh;
   background: linear-gradient(180deg, #11162b 0%, #0b0e1c 100%);
   border-radius: 16px;
   box-shadow: 0 0 40px rgba(0, 210, 255, 0.15);
@@ -94,12 +94,12 @@ body,
   }
 }
 
-/* 모바일(카톡 인앱 브라우저 포함)에서는 여백·테두리 없이 화면 100% 풀스크린 사용 */
-@media (max-width: 768px), (pointer: coarse) {
+/* 모바일·태블릿(카톡 인앱 브라우저 포함)에서는 여백·테두리 없이 화면 100% 풀스크린 사용 */
+@media (max-width: 1024px), (pointer: coarse) {
   .app-shell {
     max-width: 100%;
     max-height: 100%;
-    width: 100vw;
+    width: 100%;
     height: 100%;
     height: 100dvh;
     border-radius: 0;
@@ -886,10 +886,14 @@ body,
 .lobby-inline-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 34px 1fr;
+  grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.lobby-inline-row.nick-row {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .lobby-inline-label {
@@ -1554,10 +1558,14 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .nickname-input {
-  flex: 1;
+  flex: 0 1 50%;
+  width: 50%;
   min-width: 0;
   height: 38px;
   padding: 0 12px;
@@ -3166,6 +3174,8 @@ body,
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
   margin-bottom: 2px;
 }
 
@@ -3179,6 +3189,8 @@ body,
 }
 
 .stats-section-stack {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3264,7 +3276,9 @@ body,
 }
 
 .stats-table-wrap {
-  max-height: 185px;
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: none;
   overflow-y: auto;
 }
 
@@ -3317,7 +3331,9 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 310px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
   overflow-y: auto;
 }
 
@@ -3454,6 +3470,13 @@ body,
   max-height: none;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+.leaderboard-modal-sheet .rank-empty {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .lb-filter-btn {
