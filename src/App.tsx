@@ -28,6 +28,11 @@ import {
   isFullscreenSupported,
   toggleFullscreen,
 } from './game/fullscreen';
+import {
+  isKakaoTalkInApp,
+  openInExternalBrowser,
+  tryAutoEscapeKakaoInApp,
+} from './game/inAppBrowser';
 import { generateRoomCode, parseInviteFromUrl } from './game/invite';
 import type { RulesCardTab } from './game/rulesCard';
 import type { KakaoCardData, KakaoCardKind } from './game/shareCard';
@@ -109,7 +114,13 @@ export function App() {
 
   const [fullscreenActive, setFullscreenActive] = useState(() => isFullscreen());
   const fullscreenSupported = isFullscreenSupported();
+  const [inKakaoInApp] = useState(() => isKakaoTalkInApp());
   const [appExited, setAppExited] = useState(false);
+
+  // 카카오톡 인앱 브라우저로 진입 시(초대 링크 포함) 외부 기본 브라우저(전체화면 지원)로 자동 전환 시도
+  useEffect(() => {
+    tryAutoEscapeKakaoInApp();
+  }, []);
 
   useEffect(() => {
     const syncFs = () => setFullscreenActive(isFullscreen());
@@ -760,6 +771,8 @@ export function App() {
           dataRefreshKey={dataRefreshKey}
           fullscreenActive={fullscreenActive}
           fullscreenSupported={fullscreenSupported}
+          inKakaoInApp={inKakaoInApp}
+          onOpenExternalBrowser={() => openInExternalBrowser()}
           onChangeNickname={handleChangeNickname}
           onCommitNickname={handleCommitNickname}
           onToggleFullscreen={handleToggleFullscreen}

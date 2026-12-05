@@ -54,6 +54,8 @@ interface StartOverlayProps {
   dataRefreshKey: number;
   fullscreenActive: boolean;
   fullscreenSupported: boolean;
+  inKakaoInApp: boolean;
+  onOpenExternalBrowser: () => void;
   onChangeNickname: (nextName: string) => void;
   onCommitNickname: (nextName: string) => Promise<boolean> | void;
   onToggleFullscreen: () => void;
@@ -212,6 +214,8 @@ export function StartOverlay({
   dataRefreshKey,
   fullscreenActive,
   fullscreenSupported,
+  inKakaoInApp,
+  onOpenExternalBrowser,
   onChangeNickname,
   onCommitNickname,
   onToggleFullscreen,
@@ -399,6 +403,22 @@ export function StartOverlay({
             )}
           </div>
         </div>
+
+        {/* 카톡 인앱 브라우저에 남아 있을 때 원터치 외부 브라우저 전환 배너 */}
+        {inKakaoInApp && (
+          <div className="kakao-escape-banner">
+            <span className="kakao-escape-text">
+              🌐 카톡 내 화면보다 새 브라우저 전체화면이 더 쾌적합니다
+            </span>
+            <button
+              type="button"
+              className="kakao-escape-btn"
+              onClick={onOpenExternalBrowser}
+            >
+              새 브라우저로 열기
+            </button>
+          </div>
+        )}
 
         {/* 초청장 대결방 입장 시: 조건 변경 불가 + 고정 조건 요약 카드만 표시 */}
         {lockedByRoom ? (
