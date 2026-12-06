@@ -308,6 +308,7 @@ export interface RenderScene {
   potCount: number;
   elapsedTime: number;
   highlightedCells: ReadonlySet<string>;
+  recipeNeededColors: ReadonlySet<number>;
   loadPulse: number;
   hintActive: boolean;
   timeLeft: number;

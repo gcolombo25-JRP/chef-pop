@@ -148,6 +148,7 @@ export class ChefPopEngine {
 
   private currentRecipe: RecipeDef | null = null;
   private recipeProgress: Map<number, number> = new Map();
+  private recipeNeededColors: Set<number> = new Set();
   private justCompletedName: string | null = null;
   private recipeFlashTimer = 0;
 
@@ -266,6 +267,18 @@ export class ChefPopEngine {
     this.sfx.init();
     this.sfx.startBgm();
     this.emitHudIfChanged(true);
+  }
+
+  private refreshRecipeNeededColors(): void {
+    const next = new Set<number>();
+    if (this.currentRecipe) {
+      for (const req of this.currentRecipe.requirements) {
+        if ((this.recipeProgress.get(req.colorId) ?? 0) < req.count) {
+          next.add(req.colorId);
+        }
+      }
+    }
+    this.recipeNeededColors = next;
   }
 
   private buildRecipeSnapshot(): RecipeSnapshot | null {
@@ -470,6 +483,7 @@ export class ChefPopEngine {
     this.missStreak = 0;
     this.noScoreTimer = 0;
     this.highlightedCells = new Set();
+    this.recipeNeededColors = new Set();
     this.loadPulse = 0;
     this.stats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
     this.scoreBreakdown = { pop: 0, combo: 0, drop: 0, recipe: 0, bonus: 0 };
@@ -486,6 +500,7 @@ export class ChefPopEngine {
       this.getPresentColors(),
     );
     this.recipeProgress = new Map();
+    this.refreshRecipeNeededColors();
     this.justCompletedName = null;
     this.recipeFlashTimer = 0;
 
@@ -506,6 +521,7 @@ export class ChefPopEngine {
     this.isAiming = false;
     this.hintActive = false;
     this.highlightedCells = new Set();
+    this.recipeNeededColors = new Set();
     this.loadPulse = 0;
     this.urgentPulse = 0;
     this.sfx.stopBgm();
@@ -901,6 +917,7 @@ export class ChefPopEngine {
       this.recipeProgress = new Map();
     }
 
+    this.refreshRecipeNeededColors();
     this.emitHudIfChanged();
   }
 
@@ -1492,6 +1509,7 @@ export class ChefPopEngine {
       potCount: this.potCount,
       elapsedTime: this.elapsedTime,
       highlightedCells: this.highlightedCells,
+      recipeNeededColors: this.recipeNeededColors,
       loadPulse: this.loadPulse,
       hintActive: this.hintActive,
       timeLeft: this.timeLeft,

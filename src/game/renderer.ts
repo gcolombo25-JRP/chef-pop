@@ -900,29 +900,29 @@ function drawServingTray(
   drawSparkle(ctx, 56, -28, 4.5 + tw2 * 4, 0.9, '#ffffff');
   drawSparkle(ctx, 0, -56, 4 + tw1 * 3.5, 0.85, '#ffd43b');
 
-  // 5) 트레이 하단 완성 요리 이름표 배너 (크고 선명하게)
+  // 5) 트레이 하단 완성 요리 이름표 배너 (반투명으로 게임판 가림 최소화)
   const labelText = `${tray.icon} ${tray.name} 완성!`;
-  ctx.font = '900 17px sans-serif';
-  const pillW = Math.max(158, ctx.measureText(labelText).width + 28);
-  ctx.fillStyle = 'rgba(11, 16, 36, 0.94)';
-  ctx.strokeStyle = '#ffd43b';
-  ctx.lineWidth = 2.4;
+  ctx.font = '900 15.5px sans-serif';
+  const pillW = Math.max(146, ctx.measureText(labelText).width + 24);
+  ctx.fillStyle = 'rgba(11, 16, 36, 0.56)';
+  ctx.strokeStyle = 'rgba(255, 212, 59, 0.78)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(-pillW / 2, 20, pillW, 30, 15);
+  ctx.roundRect(-pillW / 2, 20, pillW, 28, 14);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(labelText, 0, 35.5);
+  ctx.fillText(labelText, 0, 34.5);
 
-  ctx.font = '900 16px sans-serif';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(8, 11, 22, 0.88)';
-  ctx.strokeText(`+${tray.rewardPoints.toLocaleString()}`, 0, 62);
-  ctx.fillStyle = '#ffd43b';
-  ctx.fillText(`+${tray.rewardPoints.toLocaleString()}`, 0, 62);
+  ctx.font = '900 15px sans-serif';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(8, 11, 22, 0.65)';
+  ctx.strokeText(`+${tray.rewardPoints.toLocaleString()}`, 0, 58);
+  ctx.fillStyle = 'rgba(255, 212, 59, 0.92)';
+  ctx.fillText(`+${tray.rewardPoints.toLocaleString()}`, 0, 58);
 
   ctx.restore();
 }
@@ -1245,6 +1245,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
 
   // 그리드 구슬
   const hasHighlight = scene.highlightedCells.size > 0;
+  const hasRecipeNeed = scene.recipeNeededColors.size > 0;
   for (let r = 0; r < scene.grid.length; r++) {
     for (let c = 0; c < scene.grid[r].length; c++) {
       const cell = scene.grid[r][c];
@@ -1267,6 +1268,38 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
             }
           : undefined,
       );
+
+      if (hasRecipeNeed && scene.recipeNeededColors.has(cell.color)) {
+        const pulse = 0.5 + 0.5 * Math.sin(scene.elapsedTime * 5.2 + r * 0.7 + c * 0.5);
+        const ringR = BUBBLE_RADIUS + 0.8;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 212, 59, ${0.58 + pulse * 0.34})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.lineDashOffset = -scene.elapsedTime * 16;
+        ctx.beginPath();
+        ctx.arc(x, y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 우상단 미니 레시피 ★ 배지
+        const bx = x + BUBBLE_RADIUS * 0.62;
+        const by = y - BUBBLE_RADIUS * 0.62;
+        ctx.fillStyle = '#ffd43b';
+        ctx.strokeStyle = '#0b1024';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(bx, by, 5.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0b1024';
+        ctx.font = '900 7.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', bx, by + 0.4);
+        ctx.restore();
+      }
     }
   }
 
@@ -1322,6 +1355,11 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.restore();
   ctx.restore();
 
+  const currentNeedsRecipe = Boolean(
+    scene.currentBall &&
+      !scene.currentBall.itemType &&
+      scene.recipeNeededColors.has(scene.currentBall.color),
+  );
   if (scene.currentBall && !scene.projectile) {
     drawVinylBubble(
       ctx,
@@ -1332,13 +1370,24 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       scene.currentBall.itemType,
       1.04,
     );
+    if (currentNeedsRecipe) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 212, 59, 0.92)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 3]);
+      ctx.lineDashOffset = -scene.elapsedTime * 18;
+      ctx.beginPath();
+      ctx.arc(LAUNCHER_X, launcherY, BUBBLE_RADIUS * 1.15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   ctx.save();
-  ctx.font = '900 14.5px sans-serif';
+  ctx.font = '900 14px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#00e5ff';
-  ctx.fillText('▲ 현재 볼', LAUNCHER_X, launcherY + 37);
+  ctx.fillStyle = currentNeedsRecipe ? '#ffd43b' : '#00e5ff';
+  ctx.fillText(currentNeedsRecipe ? '▲ 현재 볼 · ★레시피' : '▲ 현재 볼', LAUNCHER_X, launcherY + 37);
   ctx.restore();
 
   // 왼쪽 대기(교체) 볼 — 발사 볼과 구분되는 점선 원 + '🔄 교체'
