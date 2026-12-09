@@ -564,6 +564,20 @@ body,
   transform: translateX(-50%) translateY(0);
 }
 
+.banner-toast-global {
+  top: 8px;
+  z-index: 60;
+  max-width: calc(100% - 20px);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
+  background: rgba(15, 23, 48, 0.92);
+}
+
+.banner-toast-global.show {
+  opacity: 1;
+}
+
 /* ==========================================
    하단 아이템 & 게이지 바
    ========================================== */
@@ -695,10 +709,11 @@ body,
   overflow-y: auto;
   touch-action: pan-y pinch-zoom;
   overscroll-behavior: contain;
-  padding: 12px 14px 10px;
+  padding: 8px 9px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-x: hidden;
 }
 
 .start-scroll-body::-webkit-scrollbar {
@@ -919,10 +934,11 @@ body,
 
 .lobby-inline-row {
   width: 100%;
+  max-width: 100%;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -980,16 +996,17 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
+  min-width: 0;
   min-height: 41px;
-  padding: 5px 2px;
+  padding: 5px 1px;
   border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   color: #f1f5f9;
   font-size: 15.5px;
   font-weight: 900;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.4px;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.15s, background 0.15s, transform 0.1s;
@@ -3092,18 +3109,23 @@ body,
   gap: 10px;
 }
 
-/* 360px 이하 초소형 폰 미세 조정 */
+/* 360px 이하 초소형 폰에서도 가독성 우선 유지 */
 @media (max-width: 375px) {
+  .hud-top {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
   .hud-val {
-    font-size: 21px;
+    font-size: 24px;
   }
 
   .timer-val {
-    font-size: 21px;
+    font-size: 23px;
   }
 
   .timer-box {
-    padding: 4px 10px;
+    padding: 4px 8px;
   }
 
   .audio-btn {
@@ -3113,25 +3135,26 @@ body,
   }
 
   .recipe-bar {
-    padding: 6px 9px;
+    padding: 6px 8px;
     gap: 5px;
   }
 
   .recipe-name {
-    font-size: 14.5px;
+    font-size: 16px;
   }
 
   .recipe-chip {
-    font-size: 12.5px;
+    font-size: 14px;
     padding: 2px 6px;
   }
 
   .lobby-pill {
-    font-size: 13.5px;
+    font-size: 15px;
+    letter-spacing: -0.5px;
   }
 
   .lobby-pill-mode {
-    font-size: 15.5px;
+    font-size: 16.5px;
   }
 
   .btn-primary {
@@ -3598,19 +3621,356 @@ body,
   font-size: 15px;
 }
 
-/* 화면 크게 보기 (원터치 UI 줌업) */
+/* 화면 크게 보기 (가로폭 손실 없는 폰트·UI 직접 확대) */
 .app-shell[data-ui-zoom='1.15'] .start-screen,
 .app-shell[data-ui-zoom='1.15'] .overlay-inner,
 .app-shell[data-ui-zoom='1.15'] .kakao-modal-sheet,
 .app-shell[data-ui-zoom='1.15'] .rules-modal-sheet,
 .app-shell[data-ui-zoom='1.15'] .leaderboard-modal-sheet {
-  zoom: 1.15;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
+.app-shell[data-ui-zoom='1.15'] .game-title {
+  font-size: 34px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .start-tagline {
+  font-size: 15px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .start-header-row button {
+  font-size: 14.5px;
+  padding: 7px 2px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .kakao-escape-text {
+  font-size: 13.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .kakao-escape-btn {
+  font-size: 14px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .nickname-input {
+  font-size: 17px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .nickname-save-btn {
+  font-size: 16px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lobby-inline-label {
+  font-size: 15px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lobby-pill {
+  font-size: 16px;
+  min-height: 44px;
+  padding: 5px 1px;
+  letter-spacing: -0.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lobby-pill-mode {
+  font-size: 18px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lobby-inline-meta {
+  font-size: 14.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lobby-sub-pill,
+.app-shell[data-ui-zoom='1.15'] .rule-pill {
+  font-size: 15.5px;
+  min-height: 39px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lobby-card-tab {
+  font-size: 15.5px;
+  padding: 9px 2px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-book-title {
+  font-size: 18px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-book-sub {
+  font-size: 14.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-book-name {
+  font-size: 18.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-book-pts {
+  font-size: 17.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .legend-pill,
+.app-shell[data-ui-zoom='1.15'] .combo-pill {
+  font-size: 15px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .rank-name,
+.app-shell[data-ui-zoom='1.15'] .rank-score,
+.app-shell[data-ui-zoom='1.15'] .rank-no,
+.app-shell[data-ui-zoom='1.15'] .history-tags {
+  font-size: 16.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .btn-cta-main {
+  font-size: 22px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .btn-kakao {
+  font-size: 19px;
+}
+
+/* 1.15x 인게임 HUD 확대 */
+.app-shell[data-ui-zoom='1.15'] .hud-top {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .hud-label {
+  font-size: 14.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .hud-val {
+  font-size: 29px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .timer-val {
+  font-size: 27px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-bar {
+  padding: 6px 8px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-name {
+  font-size: 17.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-bonus,
+.app-shell[data-ui-zoom='1.15'] .recipe-bonus-extra {
+  font-size: 15px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .recipe-chip {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .gauge-text {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .item-slot-tag {
+  font-size: 16px;
+}
+
+/* 1.15x 결과창 & 모달 확대 */
+.app-shell[data-ui-zoom='1.15'] .end-heading-lg {
+  font-size: 21px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .end-detail-title {
+  font-size: 17px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .end-breakdown-row {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .kakao-card-headline {
+  font-size: 24px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .rules-section-title {
+  font-size: 16px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .rules-section-ul {
+  font-size: 14.5px;
+}
+
+.app-shell[data-ui-zoom='1.15'] .lb-filter-btn {
+  font-size: 15px;
+}
+
+/* 1.25x 최대 확대 (가로폭 360px/390px 오버플로우 방지) */
 .app-shell[data-ui-zoom='1.25'] .start-screen,
 .app-shell[data-ui-zoom='1.25'] .overlay-inner,
 .app-shell[data-ui-zoom='1.25'] .kakao-modal-sheet,
 .app-shell[data-ui-zoom='1.25'] .rules-modal-sheet,
 .app-shell[data-ui-zoom='1.25'] .leaderboard-modal-sheet {
-  zoom: 1.25;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.app-shell[data-ui-zoom='1.25'] .game-title {
+  font-size: 36px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .start-tagline {
+  font-size: 16px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .start-header-row button {
+  font-size: 15px;
+  padding: 8px 1px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .kakao-escape-text {
+  font-size: 14.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .kakao-escape-btn {
+  font-size: 15px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .nickname-input {
+  font-size: 18px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .nickname-save-btn {
+  font-size: 17px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lobby-inline-label {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lobby-pill {
+  font-size: 16.5px;
+  min-height: 46px;
+  padding: 5px 1px;
+  letter-spacing: -0.6px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lobby-pill-mode {
+  font-size: 19px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lobby-inline-meta {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lobby-sub-pill,
+.app-shell[data-ui-zoom='1.25'] .rule-pill {
+  font-size: 16px;
+  min-height: 41px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lobby-card-tab {
+  font-size: 16px;
+  padding: 9px 2px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-book-title {
+  font-size: 19px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-book-sub {
+  font-size: 15px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-book-name {
+  font-size: 19.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-book-pts {
+  font-size: 18.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .legend-pill,
+.app-shell[data-ui-zoom='1.25'] .combo-pill {
+  font-size: 16px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .rank-name,
+.app-shell[data-ui-zoom='1.25'] .rank-score,
+.app-shell[data-ui-zoom='1.25'] .rank-no,
+.app-shell[data-ui-zoom='1.25'] .history-tags {
+  font-size: 17.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .btn-cta-main {
+  font-size: 23px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .btn-kakao {
+  font-size: 20px;
+}
+
+/* 1.25x 인게임 HUD 확대 */
+.app-shell[data-ui-zoom='1.25'] .hud-top {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .hud-label {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .hud-val {
+  font-size: 31px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .timer-val {
+  font-size: 28px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-bar {
+  padding: 6px 8px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-name {
+  font-size: 18.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-bonus,
+.app-shell[data-ui-zoom='1.25'] .recipe-bonus-extra {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .recipe-chip {
+  font-size: 16.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .gauge-text {
+  font-size: 16.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .item-slot-tag {
+  font-size: 17px;
+}
+
+/* 1.25x 결과창 & 모달 확대 */
+.app-shell[data-ui-zoom='1.25'] .end-heading-lg {
+  font-size: 22.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .end-detail-title {
+  font-size: 18px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .end-breakdown-row {
+  font-size: 16.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .kakao-card-headline {
+  font-size: 26px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .rules-section-title {
+  font-size: 17px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .rules-section-ul {
+  font-size: 15.5px;
+}
+
+.app-shell[data-ui-zoom='1.25'] .lb-filter-btn {
+  font-size: 16px;
 }

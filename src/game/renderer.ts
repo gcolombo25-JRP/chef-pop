@@ -1387,7 +1387,22 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = currentNeedsRecipe ? '#ffd43b' : '#00e5ff';
-  ctx.fillText(currentNeedsRecipe ? '▲ 현재 볼 · ★레시피' : '▲ 현재 볼', LAUNCHER_X, launcherY + 37);
+  ctx.fillText('▲ 현재 볼', LAUNCHER_X, launcherY + 37);
+
+  if (currentNeedsRecipe) {
+    const tagY = launcherY - BUBBLE_RADIUS - 15;
+    ctx.fillStyle = 'rgba(15, 23, 48, 0.88)';
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.9)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(LAUNCHER_X - 31, tagY - 9, 62, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd43b';
+    ctx.font = '900 12px sans-serif';
+    ctx.fillText('★레시피', LAUNCHER_X, tagY);
+  }
   ctx.restore();
 
   // 왼쪽 대기(교체) 볼 — 발사 볼과 구분되는 점선 원 + '🔄 교체'

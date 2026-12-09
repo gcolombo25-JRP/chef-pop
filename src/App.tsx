@@ -117,12 +117,22 @@ export function App() {
   const [appExited, setAppExited] = useState(false);
   const [uiZoom, setUiZoom] = useState<'1' | '1.15' | '1.25'>(() => {
     try {
+      const urlZoom = new URLSearchParams(window.location.search).get('zoom');
+      if (urlZoom === '1' || urlZoom === '1.15' || urlZoom === '1.25') {
+        window.localStorage.setItem('chef_pop_ui_zoom', urlZoom);
+        return urlZoom;
+      }
       const saved = window.localStorage.getItem('chef_pop_ui_zoom');
-      if (saved === '1.15' || saved === '1.25') return saved;
+      if (saved === '1' || saved === '1.15' || saved === '1.25') {
+        return saved;
+      }
+      if (isKakaoTalkInApp()) {
+        return '1.15';
+      }
     } catch {
       // ignore storage errors
     }
-    return '1';
+    return isKakaoTalkInApp() ? '1.15' : '1';
   });
 
   const handleCycleUiZoom = useCallback(() => {
@@ -609,13 +619,18 @@ export function App() {
   }, [engine, hud.state, hud.isPaused]);
 
   const handleToggleFullscreen = useCallback(() => {
-    if (isFullscreen()) {
+    const wasFullscreen = isFullscreen();
+    if (wasFullscreen) {
       userExitedFsRef.current = true;
     } else {
       userExitedFsRef.current = false;
     }
-    void toggleFullscreen();
-  }, []);
+    void toggleFullscreen().then((entered) => {
+      if (!wasFullscreen && !entered && inKakaoInApp) {
+        showToast('🌐 이 기기 카톡 내에서는 상단 [새 브라우저로 열기]로 전체화면 이용 가능!');
+      }
+    });
+  }, [inKakaoInApp, showToast]);
 
   const handleRestart = useCallback(() => {
     const nextCfg: GameConfig =
@@ -755,6 +770,11 @@ export function App() {
 
   return (
     <div className={shellClasses} data-ui-zoom={uiZoom}>
+      {hud.state === 'idle' && (
+        <div className={`banner-toast banner-toast-global${toastVisible ? ' show' : ''}`}>
+          {toastText}
+        </div>
+      )}
       {appExited ? (
         <div className="exited-screen">
           <div className="exited-card">
@@ -791,7 +811,12 @@ export function App() {
           inKakaoInApp={inKakaoInApp}
           uiZoom={uiZoom}
           onCycleUiZoom={handleCycleUiZoom}
-          onOpenExternalBrowser={() => openInExternalBrowser()}
+          onOpenExternalBrowser={() => {
+            const res = openInExternalBrowser(window.location.href, uiZoom);
+            if (res === 'ios-guide') {
+              showToast('🧭 안 열리면 우측 하단 ··· → Safari로 열기를 눌러주세요!');
+            }
+          }}
           onChangeNickname={handleChangeNickname}
           onCommitNickname={handleCommitNickname}
           onToggleFullscreen={handleToggleFullscreen}

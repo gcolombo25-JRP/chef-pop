@@ -65,7 +65,7 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
   },
   hell: {
     id: 'hell',
-    label: '쓴 맛',
+    label: '쓴맛',
     icon: '💀',
     description: '재료 8종 · 무반사 직선 조준 · 초고속 압박 (2.0배)',
     activeIngredients: 8,
