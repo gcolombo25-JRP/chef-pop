@@ -1,4 +1,4 @@
-import { BATTLE_SUB_MODES, DIFFICULTIES, THEMES } from './themes';
+import { DIFFICULTIES, THEMES } from './themes';
 import type {
   BattleDurationMinutes,
   BattleMaxAttempts,
@@ -198,18 +198,12 @@ export async function shareKakaoInvite(
 ): Promise<'shared' | 'copied' | 'failed'> {
   const theme = THEMES[config.themeId];
   const diff = DIFFICULTIES[config.difficultyId];
-  const sub = BATTLE_SUB_MODES.find((s) => s.id === config.battleSubMode);
-  const modeLabel =
-    config.playMode === 'battle'
-      ? `🏆 대결 게임 (${sub?.icon ?? ''} ${sub?.label ?? config.battleSubMode})`
-      : '🧘 혼자 연습';
 
   const url = buildInviteUrl(config, seed, score, config.roomCode);
-  const rulesLine = formatRulesSummary(config.battleRules);
-  const title = `스냅팝 90 - ${theme.icon} ${theme.label} 대결 초청장`;
+  const title = `🍳 스냅팝 90 — ${theme.label} 90초 대결`;
   const text = score
-    ? `[스냅팝 90 도전장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n내 기록 ${score.toLocaleString()}점에 도전해 봐! (시드 #${seed})`
-    : `[스냅팝 90 채팅방 초청장]\n${theme.icon} ${theme.label} · ${diff.icon} ${diff.label} · ${modeLabel}\n⚖️ 공정 룰: ${rulesLine}\n같은 보드에서 90초 요리 대결하자! (시드 #${seed})`;
+    ? `${theme.icon} ${theme.label}(${diff.label}) 90초에 ${score.toLocaleString()}점 찍었어! 이 점수 깰 수 있음? 👇`
+    : `${theme.icon} ${theme.label}(${diff.label}) 90초 요리 대결 한 판 붙자! 같은 보드로 공정 승부 👇`;
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {

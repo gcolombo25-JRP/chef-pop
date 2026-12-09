@@ -87,7 +87,10 @@ export const HudTop = memo(function HudTop({
             {targetCleared ? ' 🔥달성!' : ` (-${remainingTarget.toLocaleString()})`}
           </span>
         </span>
-        <span className="hud-val hud-val-best">{bestScore.toLocaleString()}</span>
+        <span className="hud-val hud-val-best">
+          <span className="hud-best-tag">BEST </span>
+          {bestScore.toLocaleString()}
+        </span>
       </div>
     </header>
   );

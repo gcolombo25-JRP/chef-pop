@@ -360,14 +360,6 @@ export function StartOverlay({
           <div className="start-header-row">
             <button
               type="button"
-              className="rank-pill-btn"
-              onClick={onOpenLeaderboard}
-              title="전체 리더보드 보기"
-            >
-              🏆 랭킹
-            </button>
-            <button
-              type="button"
               className="intro-pill-btn"
               onClick={onOpenIntroCard}
               title="새 채팅방 게임 소개 & 참여 유도 카드"
@@ -402,6 +394,9 @@ export function StartOverlay({
               <span className="invite-seed-badge">⚔️ 방 #{config.roomCode}</span>
             )}
           </div>
+          <p className="start-tagline">
+            🎯 같은 재료 3개 맞춰 터뜨리고 90초 안에 요리 완성!
+          </p>
         </div>
 
         {/* 카톡 인앱 브라우저에 남아 있을 때 원터치 외부 브라우저 전환 배너 */}
@@ -583,7 +578,7 @@ export function StartOverlay({
             {/* 1. 테마 + 선택사항 같은 줄 */}
             <div className="lobby-inline-row">
               <span className="lobby-inline-label">테마</span>
-              <div className="lobby-pill-row lobby-grid-4">
+              <div className="lobby-pill-row lobby-grid-3">
                 {THEME_LIST.map((t) => (
                   <button
                     key={t.id}
@@ -595,15 +590,6 @@ export function StartOverlay({
                     <span>{t.label}</span>
                   </button>
                 ))}
-                <button
-                  type="button"
-                  className="lobby-pill disabled"
-                  disabled
-                  title="추후 업데이트 예정"
-                >
-                  <span className="pill-emoji">◐</span>
-                  <span>자석</span>
-                </button>
               </div>
             </div>
 
@@ -913,8 +899,17 @@ export function StartOverlay({
               )}
 
               <div className="rank-block">
-                <div className="rank-block-title">
-                  {theme.icon} {theme.label} · {diff.icon} {diff.label} 전체 TOP 10
+                <div className="rank-block-title-row">
+                  <span className="rank-block-title">
+                    {theme.icon} {theme.label} · {diff.icon} {diff.label} 전체 TOP 10
+                  </span>
+                  <button
+                    type="button"
+                    className="mini-lb-link-btn"
+                    onClick={onOpenLeaderboard}
+                  >
+                    🏆 전체 명예의 전당
+                  </button>
                 </div>
 
                 {!isSupabaseConfigured ? (
@@ -1003,10 +998,28 @@ export function StartOverlay({
 
       {/* 하단 고정 대형 액션 버튼 */}
       <div className="start-footer">
-        <div className="cta-row dual">
+        {!lockedByRoom && config.playMode === 'battle' ? (
+          <div className="cta-row dual">
+            <button
+              type="button"
+              className="btn-primary btn-cta-main"
+              disabled={startDisabled}
+              onClick={onStart}
+            >
+              {isRoomExpired
+                ? '🔒 대결 마감됨'
+                : isAttemptsExhausted
+                  ? '🚫 도전 횟수 소진'
+                  : '🔥 요리 시작하기'}
+            </button>
+            <button type="button" className="btn-kakao" onClick={onOpenInviteCard}>
+              📩 채팅방 초청장
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            className="btn-primary btn-cta-main"
+            className="btn-primary btn-cta-main btn-cta-full"
             disabled={startDisabled}
             onClick={onStart}
           >
@@ -1018,21 +1031,10 @@ export function StartOverlay({
                   ? '⚔️ 대결 바로 시작하기'
                   : '🔥 요리 시작하기'}
           </button>
-          {!lockedByRoom && config.playMode === 'battle' ? (
-            <button type="button" className="btn-kakao" onClick={onOpenInviteCard}>
-              📩 채팅방 초청장
-            </button>
-          ) : (
-            <button type="button" className="btn-exit btn-exit-app" onClick={onExitApp}>
-              🚪 게임 종료
-            </button>
-          )}
-        </div>
-        {!lockedByRoom && config.playMode === 'battle' && (
-          <button type="button" className="btn-exit btn-exit-app-sub" onClick={onExitApp}>
-            🚪 게임 종료
-          </button>
         )}
+        <button type="button" className="btn-exit btn-exit-app-sub" onClick={onExitApp}>
+          🚪 게임 종료
+        </button>
       </div>
     </div>
   );

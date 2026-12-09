@@ -31,7 +31,6 @@ import {
 import {
   isKakaoTalkInApp,
   openInExternalBrowser,
-  tryAutoEscapeKakaoInApp,
 } from './game/inAppBrowser';
 import { generateRoomCode, parseInviteFromUrl } from './game/invite';
 import type { RulesCardTab } from './game/rulesCard';
@@ -117,10 +116,7 @@ export function App() {
   const [inKakaoInApp] = useState(() => isKakaoTalkInApp());
   const [appExited, setAppExited] = useState(false);
 
-  // 카카오톡 인앱 브라우저로 진입 시(초대 링크 포함) 외부 기본 브라우저(전체화면 지원)로 자동 전환 시도
-  useEffect(() => {
-    tryAutoEscapeKakaoInApp();
-  }, []);
+  // 카톡 인앱에서도 즉시 플레이 가능하도록 자동 강제 탈출은 하지 않고, 로비 배너로 선택 전환 제공
 
   useEffect(() => {
     const syncFs = () => setFullscreenActive(isFullscreen());

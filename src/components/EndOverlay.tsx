@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { formatScoringLabel } from '../game/invite';
-import type { KakaoCardKind } from '../game/shareCard';
+import { shareKakaoCard, type KakaoCardKind } from '../game/shareCard';
 import { BATTLE_SUB_MODES, DIFFICULTIES, THEMES } from '../game/themes';
 import type { EndSummary } from '../game/types';
 import {
@@ -40,6 +41,35 @@ export function EndOverlay({
   const theme = THEMES[summary.themeId];
   const diff = DIFFICULTIES[summary.difficultyId];
   const sub = BATTLE_SUB_MODES.find((s) => s.id === summary.battleSubMode);
+  const [quickShareMsg, setQuickShareMsg] = useState<string | null>(null);
+
+  const handleQuickShare = async () => {
+    const res = await shareKakaoCard({
+      kind: 'challenge',
+      themeId: summary.themeId,
+      difficultyId: summary.difficultyId,
+      playMode: summary.playMode,
+      battleSubMode: summary.battleSubMode,
+      battleRules: roomScoreboard
+        ? {
+            maxAttempts: roomScoreboard.room.maxAttempts,
+            scoringMode: roomScoreboard.room.scoringMode,
+            durationMinutes: roomScoreboard.room.durationMinutes,
+            stopOnTarget: false,
+          }
+        : undefined,
+      roomCode: roomScoreboard?.room.roomCode,
+      seed: summary.seed,
+      score: summary.finalScore,
+      bestScore: summary.bestScore,
+      stats: summary.stats,
+    });
+    if (res === 'shared-image' || res === 'shared-text') {
+      setQuickShareMsg('💛 채팅방 공유를 열었어요!');
+    } else if (res === 'copied') {
+      setQuickShareMsg('📋 도전 문구와 링크를 복사했어요! 채팅방에 붙여넣기 하세요.');
+    }
+  };
 
   const myRoomEntry = roomScoreboard?.players.find((p) => p.playerId === playerId) ?? null;
   const maxAttempts = roomScoreboard?.room.maxAttempts ?? 0;
@@ -240,6 +270,16 @@ export function EndOverlay({
             </button>
           </div>
 
+          {/* 원터치 카톡 도전장 바로 보내기 */}
+          <button
+            type="button"
+            className="btn-kakao-quick"
+            onClick={handleQuickShare}
+          >
+            ⚡ 카톡에 바로 도전장 보내기 ({summary.finalScore.toLocaleString()}점)
+          </button>
+          {quickShareMsg && <div className="end-quick-share-msg">{quickShareMsg}</div>}
+
           {/* 카드형 채팅방 도전장 / 실력 자랑 */}
           <div className="cta-row dual">
             <button
@@ -247,10 +287,10 @@ export function EndOverlay({
               className="btn-kakao-challenge"
               onClick={() => onOpenCard('challenge')}
             >
-              ⚔️ 채팅방 도전장
+              🖼️ 도전장 카드
             </button>
             <button type="button" className="btn-kakao" onClick={() => onOpenCard('brag')}>
-              👑 실력 자랑
+              👑 실력 자랑 카드
             </button>
           </div>
 

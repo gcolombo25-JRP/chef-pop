@@ -74,11 +74,8 @@ export function getCardMeta(data: KakaoCardData): {
       accentFrom: '#fee500',
       accentTo: '#ff922b',
       shareText:
-        `[📩 스냅팝 90 채팅방 초청장]\n` +
-        `🍳 테마: ${theme.icon} ${theme.label} | 식성: ${diff.icon} ${diff.label}\n` +
-        `🏆 방식: ${modeText}${data.roomCode ? ` (방 #${data.roomCode})` : ''}\n` +
-        `⚖️ 공정 룰: ${rulesLine}\n` +
-        `90초 요리 대결 수락할래? 👇\n${shareUrl}`,
+        `${theme.icon} ${theme.label}(${diff.label}) 90초 요리 대결 한 판 붙자! (${modeText})\n` +
+        `같은 보드 공정 승부 · ${rulesLine} 👇\n${shareUrl}`,
       shareUrl,
     };
   }
@@ -93,11 +90,8 @@ export function getCardMeta(data: KakaoCardData): {
       accentFrom: '#ff3b5c',
       accentTo: '#ff8a00',
       shareText:
-        `[⚔️ 스냅팝 90 채팅방 도전장]\n` +
-        `🔥 내 기록: ${pts}점 (${theme.icon} ${theme.label} · ${diff.icon} ${diff.label})\n` +
-        `🍲 완성 요리 ${data.stats?.recipesCompleted ?? 0}개 · 최대 ${data.stats?.maxCombo ?? 0}콤보!\n` +
-        `⚖️ 공정 룰: ${rulesLine}\n` +
-        `똑같은 보드에서 이 점수 넘겨봐! 👇\n${shareUrl}`,
+        `⚔️ ${theme.icon} ${theme.label}(${diff.label}) ${pts}점 찍었어! (${data.stats?.recipesCompleted ?? 0}요리 · ${data.stats?.maxCombo ?? 0}콤보)\n` +
+        `똑같은 보드에서 이 점수 넘겨봐 👇\n${shareUrl}`,
       shareUrl,
     };
   }
@@ -112,11 +106,8 @@ export function getCardMeta(data: KakaoCardData): {
     accentFrom: '#00e5ff',
     accentTo: '#b537ff',
     shareText:
-      `[👑 스냅팝 90 실력 자랑]\n` +
-      `${rank.badge} 등급: ${rank.title}\n` +
-      `🏆 최종 점수: ${pts}점 (${theme.icon} ${theme.label} · ${diff.icon} ${diff.label})\n` +
-      `🍲 완성 요리 ${data.stats?.recipesCompleted ?? 0}개 | 최대 ${data.stats?.maxCombo ?? 0}콤보!\n` +
-      `나랑 같이 요리 한 판! 👇\n${shareUrl}`,
+      `${rank.badge} 스냅팝 90 ${rank.title} 등극! (${pts}점 · ${theme.icon} ${theme.label})\n` +
+      `나랑 같이 90초 요리 한 판! 👇\n${shareUrl}`,
     shareUrl,
   };
 }
