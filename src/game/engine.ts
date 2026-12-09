@@ -68,6 +68,7 @@ import type {
   ScoreBreakdown,
   ScorePopup,
   ServingTray,
+  ShockwaveRing,
   SteamPuff,
   ThemeDef,
   ThemeId,
@@ -137,6 +138,7 @@ export class ChefPopEngine {
 
   private fallingBalls: FallingBall[] = [];
   private particles: Particle[] = [];
+  private shockwaves: ShockwaveRing[] = [];
   private steamPuffs: SteamPuff[] = [];
   private popups: ScorePopup[] = [];
   private servingTrays: ServingTray[] = [];
@@ -464,6 +466,7 @@ export class ChefPopEngine {
     this.items = [null, null];
     this.fallingBalls = [];
     this.particles = [];
+    this.shockwaves = [];
     this.steamPuffs = [];
     this.popups = [];
     this.servingTrays = [];
@@ -758,6 +761,25 @@ export class ChefPopEngine {
     }
   }
 
+  private spawnShockwave(
+    x: number,
+    y: number,
+    maxRadius: number,
+    color: string,
+    maxLife = 0.36,
+    lineWidth = 4,
+  ): void {
+    this.shockwaves.push({
+      x,
+      y,
+      maxRadius,
+      color,
+      life: maxLife,
+      maxLife,
+      lineWidth,
+    });
+  }
+
   private spawnParticles(x: number, y: number, colorHex: string, count = 10): void {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
@@ -898,8 +920,12 @@ export class ChefPopEngine {
         `${completed.icon} ${completed.name} 완성! +50% 보너스 (+${displayedReward.toLocaleString()}점)`,
       );
 
-      this.spawnPotSplash(POT_X, this.potRimY - 4, '#ffd700', 18);
-      this.spawnParticles(POT_X, this.potRimY - 10, '#fff3bf', 12);
+      this.spawnPotSplash(POT_X, this.potRimY - 4, '#ffd700', 22);
+      this.spawnParticles(POT_X, this.potRimY - 10, '#fff3bf', 14);
+      this.spawnParticles(POT_X, this.potRimY - 24, '#00e5ff', 10);
+      this.spawnParticles(POT_X, this.potRimY - 24, '#ff66c4', 10);
+      this.spawnShockwave(POT_X, this.potRimY - 12, 110, '#ffd700', 0.48, 5);
+      this.spawnShockwave(POT_X, this.potRimY - 12, 72, '#ffffff', 0.34, 3);
       for (let i = 0; i < 4; i++) {
         this.spawnSteamPuff(POT_X + (Math.random() - 0.5) * 44, true);
       }
@@ -954,6 +980,13 @@ export class ChefPopEngine {
 
       this.grid[r][c] = null;
       this.stats.popped++;
+    }
+
+    if (poppedCount > 0) {
+      const cx = sumX / poppedCount;
+      const cy = sumY / poppedCount;
+      const ringColor = isBomb ? '#ff8a00' : this.getColorDef(dishColor).glow;
+      this.spawnShockwave(cx, cy, isBomb ? 98 : 54, ringColor, isBomb ? 0.42 : 0.32, isBomb ? 5 : 3.5);
     }
 
     if (spawnCompletedDish && poppedCount > 0) {
@@ -1109,8 +1142,10 @@ export class ChefPopEngine {
       hitBlinkingHint = toDestroy.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
       const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
       this.popCells(toDestroy, true, true);
+      this.spawnShockwave(x, y, 128, '#ff3b5c', 0.46, 6);
+      this.spawnShockwave(x, y, 88, '#ffd43b', 0.32, 4);
       this.sfx.bomb();
-      this.shakeTime = 0.18;
+      this.shakeTime = 0.26;
       this.addScore(
         toDestroy.length * 120,
         x,
@@ -1336,10 +1371,12 @@ export class ChefPopEngine {
         if (proj.x <= BUBBLE_RADIUS) {
           proj.x = BUBBLE_RADIUS;
           proj.vx = Math.abs(proj.vx);
+          this.spawnParticles(proj.x, proj.y, '#74c0fc', 6);
           this.sfx.bounce();
         } else if (proj.x >= CANVAS_WIDTH - BUBBLE_RADIUS) {
           proj.x = CANVAS_WIDTH - BUBBLE_RADIUS;
           proj.vx = -Math.abs(proj.vx);
+          this.spawnParticles(proj.x, proj.y, '#74c0fc', 6);
           this.sfx.bounce();
         }
 
@@ -1458,6 +1495,14 @@ export class ChefPopEngine {
       }
     }
 
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life -= dt;
+      if (sw.life <= 0) {
+        this.shockwaves.splice(i, 1);
+      }
+    }
+
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const p = this.popups[i];
       p.y -= 45 * dt;
@@ -1492,6 +1537,7 @@ export class ChefPopEngine {
       ceilingY: this.ceilingY,
       fallingBalls: this.fallingBalls,
       particles: this.particles,
+      shockwaves: this.shockwaves,
       steamPuffs: this.steamPuffs,
       popups: this.popups,
       servingTrays: this.servingTrays,

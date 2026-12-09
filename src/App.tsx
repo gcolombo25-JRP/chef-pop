@@ -115,6 +115,27 @@ export function App() {
   const fullscreenSupported = isFullscreenSupported();
   const [inKakaoInApp] = useState(() => isKakaoTalkInApp());
   const [appExited, setAppExited] = useState(false);
+  const [uiZoom, setUiZoom] = useState<'1' | '1.15' | '1.25'>(() => {
+    try {
+      const saved = window.localStorage.getItem('chef_pop_ui_zoom');
+      if (saved === '1.15' || saved === '1.25') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return '1';
+  });
+
+  const handleCycleUiZoom = useCallback(() => {
+    setUiZoom((prev) => {
+      const next = prev === '1' ? '1.15' : prev === '1.15' ? '1.25' : '1';
+      try {
+        window.localStorage.setItem('chef_pop_ui_zoom', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // 카톡 인앱에서도 즉시 플레이 가능하도록 자동 강제 탈출은 하지 않고, 로비 배너로 선택 전환 제공
 
@@ -733,7 +754,7 @@ export function App() {
     .join(' ');
 
   return (
-    <div className={shellClasses}>
+    <div className={shellClasses} data-ui-zoom={uiZoom}>
       {appExited ? (
         <div className="exited-screen">
           <div className="exited-card">
@@ -768,6 +789,8 @@ export function App() {
           fullscreenActive={fullscreenActive}
           fullscreenSupported={fullscreenSupported}
           inKakaoInApp={inKakaoInApp}
+          uiZoom={uiZoom}
+          onCycleUiZoom={handleCycleUiZoom}
           onOpenExternalBrowser={() => openInExternalBrowser()}
           onChangeNickname={handleChangeNickname}
           onCommitNickname={handleCommitNickname}

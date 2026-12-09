@@ -55,6 +55,8 @@ interface StartOverlayProps {
   fullscreenActive: boolean;
   fullscreenSupported: boolean;
   inKakaoInApp: boolean;
+  uiZoom: '1' | '1.15' | '1.25';
+  onCycleUiZoom: () => void;
   onOpenExternalBrowser: () => void;
   onChangeNickname: (nextName: string) => void;
   onCommitNickname: (nextName: string) => Promise<boolean> | void;
@@ -215,6 +217,8 @@ export function StartOverlay({
   fullscreenActive,
   fullscreenSupported,
   inKakaoInApp,
+  uiZoom,
+  onCycleUiZoom,
   onOpenExternalBrowser,
   onChangeNickname,
   onCommitNickname,
@@ -373,6 +377,14 @@ export function StartOverlay({
               title="게임 규칙 설명서 카드 보기"
             >
               📖 규칙
+            </button>
+            <button
+              type="button"
+              className={`zoom-pill-btn${uiZoom !== '1' ? ' active' : ''}`}
+              onClick={onCycleUiZoom}
+              title="화면 글자 크기 확대/기본 전환"
+            >
+              {uiZoom === '1' ? '🔍 크게' : uiZoom === '1.15' ? '🔍 1.15x' : '🔍 1.25x'}
             </button>
             {fullscreenSupported && (
               <button

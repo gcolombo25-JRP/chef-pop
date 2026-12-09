@@ -219,6 +219,16 @@ export interface ScorePopup {
   color: string;
 }
 
+export interface ShockwaveRing {
+  x: number;
+  y: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  lineWidth: number;
+}
+
 export interface ServingTray {
   x: number;
   y: number;
@@ -291,6 +301,7 @@ export interface RenderScene {
   ceilingY: number;
   fallingBalls: readonly FallingBall[];
   particles: readonly Particle[];
+  shockwaves: readonly ShockwaveRing[];
   steamPuffs: readonly SteamPuff[];
   popups: readonly ScorePopup[];
   servingTrays: readonly ServingTray[];

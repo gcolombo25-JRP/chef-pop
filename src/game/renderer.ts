@@ -1490,13 +1490,42 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.restore();
 
   if (scene.projectile) {
+    const p = scene.projectile;
+    const speed = Math.hypot(p.vx, p.vy) || 1;
+    const ux = p.vx / speed;
+    const uy = p.vy / speed;
+    const tailLen = p.itemType === 'laser' ? 68 : 44;
+    const tx = p.x - ux * tailLen;
+    const ty = p.y - uy * tailLen;
+    const trailColor =
+      p.itemType === 'bomb'
+        ? '#ff5722'
+        : p.itemType === 'laser'
+          ? '#00e5ff'
+          : p.itemType === 'rainbow'
+            ? '#ff66c4'
+            : (THEMES[scene.themeId].colors[p.color]?.glow ?? '#ffd43b');
+
+    const grad = ctx.createLinearGradient(p.x, p.y, tx, ty);
+    grad.addColorStop(0, hexToRgba(trailColor, 0.72));
+    grad.addColorStop(1, hexToRgba(trailColor, 0));
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = BUBBLE_RADIUS * 1.15;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.restore();
+
     drawVinylBubble(
       ctx,
       scene.themeId,
-      scene.projectile.x,
-      scene.projectile.y,
-      scene.projectile.color,
-      scene.projectile.itemType,
+      p.x,
+      p.y,
+      p.color,
+      p.itemType,
     );
   }
 
@@ -1523,6 +1552,20 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     ctx.fill();
   }
 
+  for (const sw of scene.shockwaves) {
+    const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+    const radius = 10 + (sw.maxRadius - 10) * (1 - Math.pow(1 - progress, 2));
+    const alpha = Math.max(0, 1 - progress);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = Math.max(1, sw.lineWidth * (1 - progress * 0.65));
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   for (const p of scene.particles) {
     ctx.globalAlpha = Math.max(0, p.life);
     ctx.fillStyle = p.color;
@@ -1533,16 +1576,20 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.globalAlpha = 1;
 
   for (const p of scene.popups) {
+    const popScale = p.life > 0.8 ? 1 + ((p.life - 0.8) / 0.2) * 0.32 : 1;
+    ctx.save();
     ctx.globalAlpha = Math.max(0, p.life);
+    ctx.translate(p.x, p.y);
+    ctx.scale(popScale, popScale);
     ctx.font = '900 22px sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 4.5;
     ctx.strokeStyle = 'rgba(8, 11, 22, 0.88)';
-    ctx.strokeText(p.text, p.x, p.y);
+    ctx.strokeText(p.text, 0, 0);
     ctx.fillStyle = p.color;
-    ctx.fillText(p.text, p.x, p.y);
+    ctx.fillText(p.text, 0, 0);
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 
   // 완성된 요리를 실버 트레이에 담아 화면 위로 서빙!
   for (const tray of scene.servingTrays) {

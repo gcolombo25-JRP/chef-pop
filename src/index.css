@@ -27,11 +27,10 @@ body,
 
 .app-shell {
   position: relative;
-  width: 100%;
-  max-width: 480px;
-  height: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  width: min(430px, calc(94dvh * 0.5));
+  max-width: 430px;
+  height: min(94dvh, 860px);
+  max-height: 860px;
   background: linear-gradient(180deg, #11162b 0%, #0b0e1c 100%);
   border-radius: 16px;
   box-shadow: 0 0 40px rgba(0, 210, 255, 0.15);
@@ -757,13 +756,29 @@ body,
 .start-header-row .rank-pill-btn,
 .start-header-row .intro-pill-btn,
 .start-header-row .rules-pill-btn,
+.start-header-row .zoom-pill-btn,
 .start-header-row .fs-pill-btn {
   flex: 1;
   min-width: 0;
-  padding: 5px 4px;
-  font-size: 13px;
+  padding: 6px 3px;
+  font-size: 14px;
+  font-weight: 900;
   white-space: nowrap;
   text-align: center;
+}
+
+.zoom-pill-btn {
+  border: 1px solid rgba(116, 192, 252, 0.45);
+  background: rgba(116, 192, 252, 0.14);
+  color: #d0ebff;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.zoom-pill-btn.active {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.24);
+  color: #fff;
 }
 
 .invite-seed-badge {
@@ -930,8 +945,8 @@ body,
 }
 
 .lobby-inline-meta {
-  padding-left: 40px;
-  font-size: 12px;
+  padding-left: 36px;
+  font-size: 13.5px;
   font-weight: 800;
   color: #74c0fc;
   text-align: left;
@@ -965,16 +980,16 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 37px;
-  padding: 4px 2px;
+  gap: 3px;
+  min-height: 41px;
+  padding: 5px 2px;
   border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
-  font-size: 14px;
+  color: #f1f5f9;
+  font-size: 15.5px;
   font-weight: 900;
-  letter-spacing: -0.7px;
+  letter-spacing: -0.3px;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.15s, background 0.15s, transform 0.1s;
@@ -1046,15 +1061,15 @@ body,
 }
 
 .lobby-sub-pill {
-  min-height: 34px;
-  padding: 4px 2px;
+  min-height: 37px;
+  padding: 5px 2px;
   border-radius: 9px;
   border: 1.5px solid rgba(255, 212, 59, 0.28);
   background: rgba(255, 212, 59, 0.08);
-  color: #f1f5f9;
-  font-size: 14px;
+  color: #f8fafc;
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.3px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1729,12 +1744,12 @@ body,
 }
 
 .lobby-card-tab {
-  padding: 7px 4px;
+  padding: 8px 4px;
   border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
-  color: #94a3b8;
-  font-size: 13.5px;
+  color: #cbd5e1;
+  font-size: 14.5px;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
@@ -3572,13 +3587,30 @@ body,
 }
 
 .recipe-name {
-  font-size: 15.5px;
+  font-size: 16px;
 }
 
 .recipe-chip {
-  font-size: 14px;
+  font-size: 14.5px;
 }
 
 .item-slot-tag {
-  font-size: 14.5px;
+  font-size: 15px;
+}
+
+/* 화면 크게 보기 (원터치 UI 줌업) */
+.app-shell[data-ui-zoom='1.15'] .start-screen,
+.app-shell[data-ui-zoom='1.15'] .overlay-inner,
+.app-shell[data-ui-zoom='1.15'] .kakao-modal-sheet,
+.app-shell[data-ui-zoom='1.15'] .rules-modal-sheet,
+.app-shell[data-ui-zoom='1.15'] .leaderboard-modal-sheet {
+  zoom: 1.15;
+}
+
+.app-shell[data-ui-zoom='1.25'] .start-screen,
+.app-shell[data-ui-zoom='1.25'] .overlay-inner,
+.app-shell[data-ui-zoom='1.25'] .kakao-modal-sheet,
+.app-shell[data-ui-zoom='1.25'] .rules-modal-sheet,
+.app-shell[data-ui-zoom='1.25'] .leaderboard-modal-sheet {
+  zoom: 1.25;
 }
