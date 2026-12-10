@@ -410,6 +410,7 @@ export async function shareRulesCard(
     typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname}`
       : 'https://snappop90.pages.dev/';
+  const alignedShareText = spec.shareText.replace(/https:\/\/snappop90\.pages\.dev\/?/g, url);
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
@@ -421,7 +422,7 @@ export async function shareRulesCard(
         if (canShareFiles) {
           await navigator.share({
             title: spec.headline,
-            text: spec.shareText,
+            text: alignedShareText,
             files: [file],
           });
           return 'shared-image';
@@ -429,7 +430,7 @@ export async function shareRulesCard(
       }
       await navigator.share({
         title: spec.headline,
-        text: spec.shareText,
+        text: alignedShareText,
         url,
       });
       return 'shared-text';
@@ -442,7 +443,7 @@ export async function shareRulesCard(
 
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {
-      await navigator.clipboard.writeText(spec.shareText);
+      await navigator.clipboard.writeText(alignedShareText);
       return 'copied';
     } catch {
       return 'failed';

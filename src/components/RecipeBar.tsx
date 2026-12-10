@@ -69,6 +69,11 @@ export const RecipeBar = memo(function RecipeBar({
         <div className="recipe-title-group">
           <span className="recipe-icon">{recipe.icon}</span>
           <span className="recipe-name">{recipe.name}</span>
+          {recipe.isVip && (
+            <span className="vip-badge">
+              👑 VIP {recipe.vipTimeLeftSec ?? 0}s
+            </span>
+          )}
           <span className="recipe-bonus">+{recipe.bonusScore.toLocaleString()}</span>
           <span className="recipe-bonus-extra">+50%</span>
         </div>
@@ -107,15 +112,21 @@ export const RecipeBar = memo(function RecipeBar({
             const done = item.current >= item.required;
             const remain = Math.max(0, item.required - item.current);
             const colDef = theme.colors[item.colorId] ?? theme.colors[0];
+            const isGoldenNext = !done && recipe.goldenNextColorId === item.colorId;
             return (
               <span
                 key={item.colorId}
-                className={`recipe-chip${done ? ' done' : ' missing'}`}
-                style={{ borderColor: done ? '#00ff87' : item.fill }}
+                className={`recipe-chip${done ? ' done' : ' missing'}${isGoldenNext ? ' golden-next' : ''}`}
+                style={{ borderColor: done ? '#00ff87' : isGoldenNext ? '#ffd43b' : item.fill }}
                 title={
-                  done ? `${item.name} 완료` : `${item.name} ${remain}개 더 필요`
+                  done
+                    ? `${item.name} 완료`
+                    : isGoldenNext
+                      ? `${item.name} 먼저 넣으면 황금순서 +30%!`
+                      : `${item.name} ${remain}개 더 필요`
                 }
               >
+                {isGoldenNext && <span className="golden-order-tag">✨1st</span>}
                 <IngredientIcon kind={colDef.ingredient} size={18} />
                 <span className="recipe-chip-name">{item.name}</span>
                 <span className={`recipe-count${done ? ' done' : ' missing'}`}>

@@ -30,7 +30,7 @@ export async function enterFullscreen(): Promise<boolean> {
     }
     if (el.webkitRequestFullscreen) {
       await el.webkitRequestFullscreen();
-      return true;
+      return isFullscreen();
     }
   } catch {
     // iOS Safari / restricted in-app WebViews may reject fullscreen silently

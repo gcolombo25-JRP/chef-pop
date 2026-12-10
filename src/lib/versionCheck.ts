@@ -36,11 +36,13 @@ export async function fetchLatestAppVersion(): Promise<string | null> {
       return null;
     }
     try {
-      if (window.sessionStorage.getItem(RELOAD_GUARD_KEY) === latest) {
+      const urlVer = new URLSearchParams(window.location.search).get('_v');
+      if (urlVer === latest || window.sessionStorage.getItem(RELOAD_GUARD_KEY) === latest) {
         return null;
       }
     } catch {
-      // ignore
+      const urlVer = new URLSearchParams(window.location.search).get('_v');
+      if (urlVer === latest) return null;
     }
     return latest;
   } catch {

@@ -18,6 +18,28 @@ export type BattleDurationMinutes = 10 | 60 | 1440 | 4320;
 
 export type BattleTeam = 'red' | 'blue';
 
+export type FunFeatureId =
+  | 'bankShot'
+  | 'lastOrder'
+  | 'goldenOrder'
+  | 'themeGimmick'
+  | 'vipOrder'
+  | 'itemFusion'
+  | 'hourglass'
+  | 'ghostPace';
+
+export type FunFeatures = Record<FunFeatureId, boolean>;
+
+export type FusionType = 'cross_beam' | 'recipe_bomb' | 'recipe_laser';
+
+export interface ChefTitle {
+  id: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  color: string;
+}
+
 export interface BattleRules {
   maxAttempts: BattleMaxAttempts;
   scoringMode: BattleScoringMode;
@@ -119,6 +141,8 @@ export interface GameConfig {
   seed?: number;
   challengeTarget?: number;
   stopOnTarget?: boolean;
+  funFeatures?: FunFeatures;
+  isDemo?: boolean;
 }
 
 export interface RecipeProgressItem {
@@ -137,6 +161,9 @@ export interface RecipeSnapshot {
   items: readonly RecipeProgressItem[];
   completedCount: number;
   justCompletedName: string | null;
+  isVip?: boolean;
+  vipTimeLeftSec?: number;
+  goldenNextColorId?: number | null;
 }
 
 export interface ItemDef {
@@ -147,6 +174,7 @@ export interface ItemDef {
 
 export interface GridCell {
   color: number;
+  special?: 'hourglass';
 }
 
 export type Grid = (GridCell | null)[][];
@@ -156,12 +184,17 @@ export type CellCoord = [row: number, col: number];
 export interface Ball {
   color: number;
   itemType: ItemType | null;
+  fusionType?: FusionType | null;
+  sugarCoated?: boolean;
+  shakerSplash?: boolean;
 }
 
 export interface Point {
   x: number;
   y: number;
 }
+
+export type EndReasonCode = 'time_up' | 'deadline' | 'target_reached' | 'game_over';
 
 export interface Projectile {
   x: number;
@@ -170,8 +203,13 @@ export interface Projectile {
   vy: number;
   color: number;
   itemType: ItemType | null;
+  fusionType?: FusionType | null;
+  sugarCoated?: boolean;
+  shakerSplash?: boolean;
   trail: Point[];
   hintKeys: ReadonlySet<string>;
+  bounces: number;
+  hitCount: number;
 }
 
 export type FallingKind = 'ingredient' | 'dish';
@@ -246,6 +284,15 @@ export interface GameStats {
   dropped: number;
   maxCombo: number;
   recipesCompleted: number;
+  bankShots: number;
+  feverCount: number;
+  perfectOrders: number;
+  oneShotDishes: number;
+  vipCompleted: number;
+  fusionsUsed: number;
+  hourglassDrops: number;
+  clutchSaves: number;
+  lastOrderScore: number;
 }
 
 export interface ScoreBreakdown {
@@ -258,6 +305,7 @@ export interface ScoreBreakdown {
 
 export interface EndSummary {
   reason: string;
+  endReasonCode: EndReasonCode;
   finalScore: number;
   bestScore: number;
   isNewRecord: boolean;
@@ -270,6 +318,10 @@ export interface EndSummary {
   seed: number;
   playedSeconds: number;
   completedRecipeIds: readonly string[];
+  scoreSplits: readonly number[];
+  chefTitle: ChefTitle;
+  isDemo: boolean;
+  funFeatures: FunFeatures;
 }
 
 export interface HudSnapshot {
@@ -292,6 +344,12 @@ export interface HudSnapshot {
   items: [ItemDef | null, ItemDef | null];
   recipe: RecipeSnapshot | null;
   endSummary: EndSummary | null;
+  isDemo: boolean;
+  demoSpeed: 1 | 2;
+  isLastOrder: boolean;
+  canFuseItems: boolean;
+  activeGimmickBadge: string | null;
+  funFeatures: FunFeatures;
 }
 
 export interface RenderScene {
@@ -325,4 +383,9 @@ export interface RenderScene {
   timeLeft: number;
   urgentPulse: number;
   isPlaying: boolean;
+  isLastOrder: boolean;
+  canFuseItems: boolean;
+  isDemo: boolean;
+  sugarCoatedActive: boolean;
+  shakerSplashActive: boolean;
 }

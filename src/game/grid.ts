@@ -1,4 +1,4 @@
-import { BUBBLE_RADIUS, COLORS, MAX_GRID_ROWS, ROW_HEIGHT } from './constants';
+import { BUBBLE_RADIUS, MAX_GRID_ROWS, ROW_HEIGHT } from './constants';
 import type { CellCoord, Grid, Point } from './types';
 
 const EVEN_ROW_OFFSETS: readonly CellCoord[] = [
@@ -50,7 +50,7 @@ export function ensureRow(grid: Grid, r: number): void {
   }
 }
 
-export function pickActiveColor(grid: Grid, rng: () => number, activeColorCount = COLORS.length): number {
+export function pickActiveColor(grid: Grid, rng: () => number, activeColorCount = 8): number {
   const present = new Set<number>();
   for (let r = 0; r < grid.length; r++) {
     for (let c = 0; c < grid[r].length; c++) {
@@ -73,7 +73,7 @@ export function findBestSnapCell(
 ): CellCoord | null {
   let best: CellCoord | null = null;
   let bestDist = Infinity;
-  const maxRow = Math.min(MAX_GRID_ROWS - 1, grid.length + 1);
+  const maxRow = Math.min(MAX_GRID_ROWS, grid.length + 1);
 
   for (let r = 0; r < maxRow; r++) {
     const cols = colsInRow(r);
@@ -97,6 +97,9 @@ export function findBestSnapCell(
         best = [r, c];
       }
     }
+  }
+  if (!best || bestDist > BUBBLE_RADIUS * 3.2) {
+    return null;
   }
   return best;
 }

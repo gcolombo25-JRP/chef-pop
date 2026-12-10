@@ -22,18 +22,17 @@
 -- [적용 순서 — Supabase Dashboard]
 -- 1. SQL Editor → New query → 이 파일 전체를 붙여넣고 Run 실행
 -- 2. Project Settings → API → Exposed schemas 목록에 `chef_pop` 추가 후 Save
--- 3. GitHub 저장소 Secrets에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 등록
+-- 3. Authentication → Providers → Anonymous Sign-Ins 활성화 (권장: 타인 사칭 방지)
+-- 4. GitHub 저장소 Secrets에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 등록
 -- ============================================================================
 
 create schema if not exists chef_pop;
 
 grant usage on schema chef_pop to anon, authenticated, service_role;
 alter default privileges in schema chef_pop
-  grant select on tables to anon, authenticated;
-alter default privileges in schema chef_pop
   grant all on tables to service_role;
 alter default privileges in schema chef_pop
-  grant usage, select on sequences to anon, authenticated, service_role;
+  grant usage, select on sequences to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 1. 플레이어 프로필 (영구 보관)
@@ -64,6 +63,8 @@ create table if not exists chef_pop.battle_rooms (
   host_player_id uuid references chef_pop.players(id) on delete set null,
   host_nickname text not null default '방장',
   status text not null default 'open' check (status in ('open', 'closed')),
+  stop_on_target boolean not null default false,
+  target_score integer null check (target_score is null or (target_score > 0 and target_score <= 5000000)),
   starts_at timestamptz not null default now(),
   expires_at timestamptz not null,
   final_summary jsonb null,
@@ -95,6 +96,8 @@ create table if not exists chef_pop.battle_attempts (
   dropped_count integer not null default 0 check (dropped_count >= 0 and dropped_count <= 10000),
   played_seconds integer not null default 0 check (played_seconds >= 0 and played_seconds <= 600),
   end_reason text not null default '',
+  end_reason_code text not null default '',
+  score_splits integer[] not null default '{}',
   started_at timestamptz not null default now(),
   submitted_at timestamptz null,
   unique (room_code, player_id, attempt_no)
@@ -126,7 +129,9 @@ create table if not exists chef_pop.game_records (
   dropped_count integer not null default 0 check (dropped_count >= 0 and dropped_count <= 10000),
   played_seconds integer not null default 0 check (played_seconds >= 0 and played_seconds <= 600),
   end_reason text not null default '',
+  end_reason_code text not null default '',
   completed_recipe_ids text[] not null default '{}',
+  score_splits integer[] not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -153,7 +158,48 @@ create table if not exists chef_pop.recipe_collection (
 );
 
 -- ----------------------------------------------------------------------------
--- 6. RLS (Row Level Security) — 읽기는 공개, 쓰기는 검증된 RPC 함수만 허용
+-- 5-1. 기존 테이블 마이그레이션(멱등) & 닉네임 유니크 인덱스
+-- ----------------------------------------------------------------------------
+alter table chef_pop.battle_rooms
+  add column if not exists stop_on_target boolean not null default false;
+alter table chef_pop.battle_rooms
+  add column if not exists target_score integer null;
+alter table chef_pop.battle_attempts
+  add column if not exists end_reason_code text not null default '';
+alter table chef_pop.battle_attempts
+  add column if not exists score_splits integer[] not null default '{}';
+alter table chef_pop.game_records
+  add column if not exists end_reason_code text not null default '';
+alter table chef_pop.game_records
+  add column if not exists score_splits integer[] not null default '{}';
+
+do $$
+declare
+  v_dup record;
+begin
+  for v_dup in
+    select id, nickname,
+           row_number() over (
+             partition by lower(btrim(nickname))
+             order by last_played_at desc, created_at asc
+           ) as rn
+    from chef_pop.players
+    where lower(btrim(nickname)) <> '익명 셰프'
+  loop
+    if v_dup.rn > 1 then
+      update chef_pop.players
+      set nickname = left(btrim(v_dup.nickname), 11) || '_' || upper(left(v_dup.id::text, 4))
+      where id = v_dup.id;
+    end if;
+  end loop;
+end $$;
+
+create unique index if not exists idx_chef_pop_players_unique_nickname
+  on chef_pop.players (lower(btrim(nickname)))
+  where lower(btrim(nickname)) <> '익명 셰프';
+
+-- ----------------------------------------------------------------------------
+-- 6. RLS (Row Level Security) — anon 직접 SELECT 차단, 본인 데이터/검증 RPC만 허용
 -- ----------------------------------------------------------------------------
 alter table chef_pop.players enable row level security;
 alter table chef_pop.battle_rooms enable row level security;
@@ -161,31 +207,135 @@ alter table chef_pop.battle_attempts enable row level security;
 alter table chef_pop.game_records enable row level security;
 alter table chef_pop.recipe_collection enable row level security;
 
+revoke select on all tables in schema chef_pop from anon;
+grant select on all tables in schema chef_pop to authenticated;
+
 drop policy if exists "chef_pop_players_select" on chef_pop.players;
 create policy "chef_pop_players_select"
-  on chef_pop.players for select to anon, authenticated using (true);
+  on chef_pop.players for select to authenticated using (auth.uid() = id);
 
 drop policy if exists "chef_pop_battle_rooms_select" on chef_pop.battle_rooms;
 create policy "chef_pop_battle_rooms_select"
-  on chef_pop.battle_rooms for select to anon, authenticated using (true);
+  on chef_pop.battle_rooms for select to authenticated using (false);
 
 drop policy if exists "chef_pop_battle_attempts_select" on chef_pop.battle_attempts;
 create policy "chef_pop_battle_attempts_select"
-  on chef_pop.battle_attempts for select to anon, authenticated using (true);
+  on chef_pop.battle_attempts for select to authenticated using (auth.uid() = player_id);
 
 drop policy if exists "chef_pop_game_records_select" on chef_pop.game_records;
 create policy "chef_pop_game_records_select"
-  on chef_pop.game_records for select to anon, authenticated using (true);
+  on chef_pop.game_records for select to authenticated using (auth.uid() = player_id);
 
 drop policy if exists "chef_pop_recipe_collection_select" on chef_pop.recipe_collection;
 create policy "chef_pop_recipe_collection_select"
-  on chef_pop.recipe_collection for select to anon, authenticated using (true);
+  on chef_pop.recipe_collection for select to authenticated using (auth.uid() = player_id);
 
-grant select on all tables in schema chef_pop to anon, authenticated;
+-- 익명 인증 활성화 시 auth.uid()를 강제해 타인 player_id 사칭 차단
+create or replace function chef_pop.resolve_player_id(p_player_id uuid)
+returns uuid
+language sql
+stable
+as $$
+  select coalesce(auth.uid(), p_player_id);
+$$;
 
 -- ----------------------------------------------------------------------------
--- 7. RPC: 닉네임 중복 검사 + 즉시 수정 (과거 기록·대결방까지 일괄 소급 반영)
+-- 7. RPC: 안전한 본인 조회 / 닉네임 중복 검사 + 즉시 수정
 -- ----------------------------------------------------------------------------
+create or replace function chef_pop.get_player_profile(p_player_id uuid)
+returns table (
+  id uuid,
+  nickname text
+)
+language sql
+stable
+security definer
+set search_path = chef_pop, pg_temp
+as $$
+  select p.id, p.nickname
+  from chef_pop.players p
+  where p.id = chef_pop.resolve_player_id(p_player_id)
+  limit 1;
+$$;
+
+create or replace function chef_pop.get_player_history(
+  p_player_id uuid,
+  p_limit integer default 20
+)
+returns table (
+  id bigint,
+  theme_id text,
+  difficulty_id text,
+  play_mode text,
+  battle_sub_mode text,
+  room_code text,
+  seed bigint,
+  score integer,
+  recipes_completed integer,
+  max_combo integer,
+  played_seconds integer,
+  end_reason text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = chef_pop, pg_temp
+as $$
+  select
+    gr.id, gr.theme_id, gr.difficulty_id, gr.play_mode, gr.battle_sub_mode,
+    gr.room_code, gr.seed, gr.score, gr.recipes_completed, gr.max_combo,
+    gr.played_seconds, gr.end_reason, gr.created_at
+  from chef_pop.game_records gr
+  where gr.player_id = chef_pop.resolve_player_id(p_player_id)
+  order by gr.created_at desc
+  limit greatest(1, least(coalesce(p_limit, 20), 50));
+$$;
+
+create or replace function chef_pop.get_player_recipe_collection(
+  p_player_id uuid,
+  p_theme_id text
+)
+returns table (
+  recipe_id text,
+  completed_count integer
+)
+language sql
+stable
+security definer
+set search_path = chef_pop, pg_temp
+as $$
+  select rc.recipe_id, rc.completed_count
+  from chef_pop.recipe_collection rc
+  where rc.player_id = chef_pop.resolve_player_id(p_player_id)
+    and rc.theme_id = p_theme_id;
+$$;
+
+create or replace function chef_pop.get_difficulty_avg_score(
+  p_theme_id text,
+  p_difficulty_id text
+)
+returns integer
+language sql
+stable
+security definer
+set search_path = chef_pop, pg_temp
+as $$
+  with recent as (
+    select score
+    from chef_pop.game_records
+    where theme_id = p_theme_id
+      and difficulty_id = p_difficulty_id
+    order by created_at desc
+    limit 100
+  )
+  select case
+    when count(*) >= 5 then round(avg(score))::integer
+    else null::integer
+  end
+  from recent;
+$$;
+
 drop function if exists chef_pop.upsert_player(uuid, text);
 
 create or replace function chef_pop.upsert_player(
@@ -202,18 +352,18 @@ security definer
 set search_path = chef_pop, pg_temp
 as $$
 declare
+  v_pid uuid := chef_pop.resolve_player_id(p_player_id);
   v_clean_name text;
   v_dup_exists boolean := false;
   v_current_name text;
 begin
   v_clean_name := left(coalesce(nullif(btrim(p_nickname), ''), '익명 셰프'), 16);
 
-  -- 다른 플레이어가 이미 사용 중인 닉네임인지 검사 (대소문자·앞뒤 공백 무시)
   if v_clean_name <> '익명 셰프' then
     select exists(
       select 1
       from chef_pop.players p
-      where p.id <> p_player_id
+      where p.id <> v_pid
         and lower(btrim(p.nickname)) = lower(v_clean_name)
     )
     into v_dup_exists;
@@ -222,32 +372,40 @@ begin
   if v_dup_exists then
     select p.nickname into v_current_name
     from chef_pop.players p
-    where p.id = p_player_id;
+    where p.id = v_pid;
 
     return query select false, coalesce(v_current_name, ''), 'DUPLICATE_NICKNAME';
     return;
   end if;
 
-  insert into chef_pop.players (id, nickname, last_played_at)
-  values (p_player_id, v_clean_name, now())
-  on conflict (id) do update
-    set nickname = excluded.nickname,
-        last_played_at = now();
+  begin
+    insert into chef_pop.players (id, nickname, last_played_at)
+    values (v_pid, v_clean_name, now())
+    on conflict (id) do update
+      set nickname = excluded.nickname,
+          last_played_at = now();
+  exception when unique_violation then
+    select p.nickname into v_current_name
+    from chef_pop.players p
+    where p.id = v_pid;
 
-  -- 기존 플레이 기록 · 대결방 시도 · 방장 표시 이름까지 즉시 소급 반영
+    return query select false, coalesce(v_current_name, ''), 'DUPLICATE_NICKNAME';
+    return;
+  end;
+
   update chef_pop.game_records as gr
   set nickname = v_clean_name
-  where gr.player_id = p_player_id
+  where gr.player_id = v_pid
     and gr.nickname <> v_clean_name;
 
   update chef_pop.battle_attempts as ba
   set nickname = v_clean_name
-  where ba.player_id = p_player_id
+  where ba.player_id = v_pid
     and ba.nickname <> v_clean_name;
 
   update chef_pop.battle_rooms as br
   set host_nickname = v_clean_name
-  where br.host_player_id = p_player_id
+  where br.host_player_id = v_pid
     and br.host_nickname <> v_clean_name;
 
   return query select true, v_clean_name, null::text;
@@ -257,6 +415,13 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 8. RPC: 공정 대결방 생성 (방장 룰 확정)
 -- ----------------------------------------------------------------------------
+drop function if exists chef_pop.create_battle_room(
+  text, bigint, text, text, text, integer, text, integer, uuid, text
+);
+drop function if exists chef_pop.create_battle_room(
+  text, bigint, text, text, text, integer, text, integer, uuid, text, boolean, integer
+);
+
 create or replace function chef_pop.create_battle_room(
   p_room_code text,
   p_seed bigint,
@@ -267,7 +432,9 @@ create or replace function chef_pop.create_battle_room(
   p_scoring_mode text,
   p_duration_minutes integer,
   p_host_player_id uuid,
-  p_host_nickname text
+  p_host_nickname text,
+  p_stop_on_target boolean default false,
+  p_target_score integer default null
 )
 returns chef_pop.battle_rooms
 language plpgsql
@@ -275,18 +442,33 @@ security definer
 set search_path = chef_pop, pg_temp
 as $$
 declare
+  v_pid uuid := chef_pop.resolve_player_id(p_host_player_id);
   v_code text;
   v_clean_name text;
+  v_auth_name text;
   v_room chef_pop.battle_rooms;
+  v_clamped_target integer := case
+    when p_target_score is not null and p_target_score > 0 then least(p_target_score, 5000000)
+    else null
+  end;
 begin
   v_code := upper(left(btrim(p_room_code), 24));
-  v_clean_name := left(coalesce(nullif(btrim(p_host_nickname), ''), '방장'), 16);
+  v_clean_name := left(coalesce(nullif(btrim(p_host_nickname), ''), '익명 셰프'), 16);
 
-  insert into chef_pop.players (id, nickname, last_played_at)
-  values (p_host_player_id, v_clean_name, now())
-  on conflict (id) do update
-    set nickname = excluded.nickname,
-        last_played_at = now();
+  begin
+    insert into chef_pop.players (id, nickname, last_played_at)
+    values (v_pid, v_clean_name, now())
+    on conflict (id) do update
+      set last_played_at = now();
+  exception when unique_violation then
+    insert into chef_pop.players (id, nickname, last_played_at)
+    values (v_pid, '익명 셰프', now())
+    on conflict (id) do update
+      set last_played_at = now();
+  end;
+
+  select p.nickname into v_auth_name from chef_pop.players p where p.id = v_pid;
+  v_auth_name := coalesce(nullif(btrim(v_auth_name), ''), '방장');
 
   insert into chef_pop.battle_rooms (
     room_code,
@@ -300,6 +482,8 @@ begin
     host_player_id,
     host_nickname,
     status,
+    stop_on_target,
+    target_score,
     starts_at,
     expires_at
   )
@@ -312,9 +496,11 @@ begin
     case when p_max_attempts in (0, 1, 3) then p_max_attempts else 3 end,
     case when p_scoring_mode in ('best', 'avg', 'last') then p_scoring_mode else 'best' end,
     case when p_duration_minutes in (10, 60, 1440, 4320) then p_duration_minutes else 1440 end,
-    p_host_player_id,
-    v_clean_name,
+    v_pid,
+    v_auth_name,
     'open',
+    coalesce(p_stop_on_target, false),
+    v_clamped_target,
     now(),
     now() + make_interval(mins => case when p_duration_minutes in (10, 60, 1440, 4320) then p_duration_minutes else 1440 end)
   )
@@ -340,6 +526,7 @@ declare
   v_code text := upper(left(btrim(p_room_code), 24));
   v_room chef_pop.battle_rooms;
   v_is_expired boolean;
+  v_is_finalized boolean;
   v_players jsonb;
   v_teams jsonb := null;
   v_coop jsonb := null;
@@ -364,6 +551,7 @@ begin
   end if;
 
   v_is_expired := (v_room.status = 'closed' or now() >= v_room.expires_at);
+  v_is_finalized := (v_room.status = 'closed' or now() > v_room.expires_at + interval '120 seconds');
 
   -- 30일 경과로 상세가 정리된 방은 영구 보관된 final_summary 반환
   if v_room.details_pruned_at is not null and v_room.final_summary is not null then
@@ -387,7 +575,11 @@ begin
       coalesce(sum(ba.recipes_completed) filter (where ba.status = 'completed'), 0)::integer as sum_recipes,
       coalesce(max(ba.max_combo) filter (where ba.status = 'completed'), 0)::integer as max_combo,
       min(ba.submitted_at) filter (where ba.status = 'completed') as first_submitted_at,
-      max(ba.submitted_at) filter (where ba.status = 'completed') as last_submitted_at
+      max(ba.submitted_at) filter (where ba.status = 'completed') as last_submitted_at,
+      coalesce(
+        (array_agg(to_jsonb(ba.score_splits) order by ba.score desc nulls last, ba.attempt_no asc) filter (where ba.status = 'completed' and array_length(ba.score_splits, 1) > 0))[1],
+        '[]'::jsonb
+      ) as score_splits
     from chef_pop.battle_attempts ba
     where ba.room_code = v_code
     group by ba.player_id
@@ -430,7 +622,8 @@ begin
         'attemptsCompleted', r.attempts_completed,
         'recipesCompleted', r.best_recipes,
         'maxCombo', r.max_combo,
-        'lastSubmittedAt', r.last_submitted_at
+        'lastSubmittedAt', r.last_submitted_at,
+        'scoreSplits', r.score_splits
       )
       order by r.rank_no
     ),
@@ -444,8 +637,8 @@ begin
     v_capacity := case when v_room.battle_sub_mode = '2v2' then 2 else 3 end;
 
     select
-      count(*) filter (where elem->>'team' = 'red')::integer,
-      count(*) filter (where elem->>'team' = 'blue')::integer,
+      count(*) filter (where elem->>'team' = 'red' and (elem->>'attemptsCompleted')::integer > 0)::integer,
+      count(*) filter (where elem->>'team' = 'blue' and (elem->>'attemptsCompleted')::integer > 0)::integer,
       coalesce(sum((elem->>'countedScore')::integer) filter (where elem->>'team' = 'red' and (elem->>'attemptsCompleted')::integer > 0), 0)::integer,
       coalesce(sum((elem->>'countedScore')::integer) filter (where elem->>'team' = 'blue' and (elem->>'attemptsCompleted')::integer > 0), 0)::integer,
       coalesce(round(avg((elem->>'countedScore')::integer) filter (where elem->>'team' = 'red' and (elem->>'attemptsCompleted')::integer > 0)), 0)::integer,
@@ -523,6 +716,8 @@ begin
       'hostNickname', v_room.host_nickname,
       'status', case when v_is_expired then 'closed' else 'open' end,
       'isExpired', v_is_expired,
+      'stopOnTarget', v_room.stop_on_target,
+      'targetScore', v_room.target_score,
       'startsAt', v_room.starts_at,
       'expiresAt', v_room.expires_at,
       'detailsPrunedAt', v_room.details_pruned_at
@@ -532,11 +727,15 @@ begin
     'coop', v_coop
   );
 
-  -- 마감된 방이면 최종 승패 요약을 영구 스냅샷으로 확정 저장
-  if v_is_expired and (v_room.status <> 'closed' or v_room.final_summary is null) then
+  -- 유예 120초가 지났을 때만 최종 closed 확정, 유예 중에는 최신 점수를 반영해 스냅샷 갱신
+  if v_is_finalized and (v_room.status <> 'closed' or v_room.final_summary is null) then
     update chef_pop.battle_rooms
     set status = 'closed',
         final_summary = v_result
+    where room_code = v_code;
+  elsif v_is_expired and not v_is_finalized then
+    update chef_pop.battle_rooms
+    set final_summary = v_result
     where room_code = v_code;
   end if;
 
@@ -568,8 +767,10 @@ security definer
 set search_path = chef_pop, pg_temp
 as $$
 declare
+  v_pid uuid := chef_pop.resolve_player_id(p_player_id);
   v_code text := upper(left(btrim(p_room_code), 24));
   v_clean_name text := left(coalesce(nullif(btrim(p_nickname), ''), '익명 셰프'), 16);
+  v_auth_name text;
   v_room chef_pop.battle_rooms;
   v_used integer := 0;
   v_existing_team text := null;
@@ -591,12 +792,21 @@ begin
     return;
   end if;
 
-  -- 플레이어 프로필 갱신
-  insert into chef_pop.players (id, nickname, last_played_at)
-  values (p_player_id, v_clean_name, now())
-  on conflict (id) do update
-    set nickname = excluded.nickname,
-        last_played_at = now();
+  -- 플레이어 프로필 보장 (기존 닉네임 덮어쓰기 방지)
+  begin
+    insert into chef_pop.players (id, nickname, last_played_at)
+    values (v_pid, v_clean_name, now())
+    on conflict (id) do update
+      set last_played_at = now();
+  exception when unique_violation then
+    insert into chef_pop.players (id, nickname, last_played_at)
+    values (v_pid, '익명 셰프', now())
+    on conflict (id) do update
+      set last_played_at = now();
+  end;
+
+  select p.nickname into v_auth_name from chef_pop.players p where p.id = v_pid;
+  v_auth_name := coalesce(nullif(btrim(v_auth_name), ''), '익명 셰프');
 
   -- 기존 시도 횟수 및 기존 소속 팀 확인
   select
@@ -605,7 +815,7 @@ begin
   into v_used, v_existing_team
   from chef_pop.battle_attempts ba
   where ba.room_code = v_code
-    and ba.player_id = p_player_id;
+    and ba.player_id = v_pid;
 
   -- 도전 횟수 초과 검증 (0 = 무제한)
   if v_room.max_attempts > 0 and v_used >= v_room.max_attempts then
@@ -625,7 +835,7 @@ begin
       from chef_pop.battle_attempts ba
       where ba.room_code = v_code
         and ba.team = v_team
-        and ba.player_id <> p_player_id;
+        and ba.player_id <> v_pid;
 
       if v_team_members >= v_team_cap then
         return query select false, null::bigint, v_used, v_room.max_attempts,
@@ -641,7 +851,7 @@ begin
     room_code, player_id, nickname, team, attempt_no, status, started_at
   )
   values (
-    v_code, p_player_id, v_clean_name, v_team, v_used + 1, 'started', now()
+    v_code, v_pid, v_auth_name, v_team, v_used + 1, 'started', now()
   )
   returning id into v_new_id;
 
@@ -660,6 +870,13 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 11. RPC: 게임 종료 기록 저장 (영구 랭킹 + 도감 + 대결방 점수 확정)
 -- ----------------------------------------------------------------------------
+drop function if exists chef_pop.submit_game_record(
+  uuid, text, text, text, text, text, bigint, integer, integer, integer, integer, integer, integer, text, text[], text, bigint, text
+);
+drop function if exists chef_pop.submit_game_record(
+  uuid, text, text, text, text, text, bigint, integer, integer, integer, integer, integer, integer, text, text[], text, bigint, text, text, integer[]
+);
+
 create or replace function chef_pop.submit_game_record(
   p_player_id uuid,
   p_nickname text,
@@ -678,7 +895,9 @@ create or replace function chef_pop.submit_game_record(
   p_completed_recipe_ids text[] default '{}',
   p_room_code text default null,
   p_attempt_id bigint default null,
-  p_team text default null
+  p_team text default null,
+  p_end_reason_code text default '',
+  p_score_splits integer[] default '{}'
 )
 returns table (
   record_id bigint,
@@ -697,13 +916,18 @@ security definer
 set search_path = chef_pop, pg_temp
 as $$
 declare
+  v_pid uuid := chef_pop.resolve_player_id(p_player_id);
   v_clean_name text := left(coalesce(nullif(btrim(p_nickname), ''), '익명 셰프'), 16);
+  v_auth_name text;
   v_clamped_score integer := greatest(0, least(p_score, 5000000));
   v_clamped_recipes integer := greatest(0, least(p_recipes_completed, 500));
   v_clamped_combo integer := greatest(0, least(p_max_combo, 500));
   v_clamped_popped integer := greatest(0, least(p_popped_count, 10000));
   v_clamped_dropped integer := greatest(0, least(p_dropped_count, 10000));
-  v_clamped_sec integer := greatest(0, least(p_played_seconds, 600));
+  v_clamped_sec integer := greatest(0, least(p_played_seconds, 180));
+  v_clean_recipes text[] := coalesce(p_completed_recipe_ids[1:100], '{}');
+  v_clean_splits integer[] := '{}';
+  v_split_val integer;
   v_record_id bigint;
   v_best_score integer;
   v_board_rank integer;
@@ -712,6 +936,7 @@ declare
   v_recipe_id text;
   v_code text := case when p_room_code is not null and btrim(p_room_code) <> '' then upper(left(btrim(p_room_code), 24)) else null end;
   v_room chef_pop.battle_rooms;
+  v_room_found boolean := false;
   v_room_accepted boolean := false;
   v_room_reject text := null;
   v_room_counted integer := null;
@@ -719,31 +944,62 @@ declare
   v_room_total integer := null;
   v_board jsonb;
   v_updated_count integer := 0;
-  v_used integer := 0;
+  v_eff_theme text := p_theme_id;
+  v_eff_diff text := p_difficulty_id;
+  v_eff_mode text := p_play_mode;
+  v_eff_sub text := p_battle_sub_mode;
+  v_eff_seed bigint := p_seed;
 begin
-  -- 1) 플레이어 정보 생성/갱신 (영구)
-  insert into chef_pop.players (id, nickname, best_score, total_games, total_recipes, last_played_at)
-  values (p_player_id, v_clean_name, v_clamped_score, 1, v_clamped_recipes, now())
-  on conflict (id) do update
-    set nickname = excluded.nickname,
-        best_score = greatest(chef_pop.players.best_score, excluded.best_score),
-        total_games = chef_pop.players.total_games + 1,
-        total_recipes = chef_pop.players.total_recipes + excluded.total_recipes,
-        last_played_at = now()
-  returning chef_pop.players.best_score into v_best_score;
+  if p_score_splits is not null and array_length(p_score_splits, 1) > 0 then
+    foreach v_split_val in array p_score_splits[1:12] loop
+      v_clean_splits := array_append(v_clean_splits, greatest(0, least(coalesce(v_split_val, 0), 5000000)));
+    end loop;
+  end if;
 
-  -- 2) 대결방 시도 제출 처리 (마감 유예 120초 포함 검증)
+  -- 1) 플레이어 정보 생성/갱신 (기존 등록 닉네임 덮어쓰기 차단)
+  begin
+    insert into chef_pop.players (id, nickname, best_score, total_games, total_recipes, last_played_at)
+    values (v_pid, v_clean_name, v_clamped_score, 1, v_clamped_recipes, now())
+    on conflict (id) do update
+      set best_score = greatest(chef_pop.players.best_score, excluded.best_score),
+          total_games = chef_pop.players.total_games + 1,
+          total_recipes = chef_pop.players.total_recipes + excluded.total_recipes,
+          last_played_at = now();
+  exception when unique_violation then
+    insert into chef_pop.players (id, nickname, best_score, total_games, total_recipes, last_played_at)
+    values (v_pid, '익명 셰프', v_clamped_score, 1, v_clamped_recipes, now())
+    on conflict (id) do update
+      set best_score = greatest(chef_pop.players.best_score, excluded.best_score),
+          total_games = chef_pop.players.total_games + 1,
+          total_recipes = chef_pop.players.total_recipes + excluded.total_recipes,
+          last_played_at = now();
+  end;
+
+  select p.nickname, p.best_score
+  into v_auth_name, v_best_score
+  from chef_pop.players p
+  where p.id = v_pid;
+  v_auth_name := coalesce(nullif(btrim(v_auth_name), ''), '익명 셰프');
+
+  -- 2) 대결방 시도 제출 처리 (사전 발급 attempt_id + 마감 유예 120초 엄격 검증)
   if v_code is not null then
-    select * into v_room from chef_pop.battle_rooms where room_code = v_code;
+    select * into v_room from chef_pop.battle_rooms where room_code = v_code for update;
     if not found then
       v_room_reject := 'ROOM_NOT_FOUND';
     elsif now() > v_room.expires_at + interval '120 seconds' then
       v_room_reject := 'ROOM_EXPIRED';
       perform chef_pop.get_battle_room_scoreboard(v_code);
     else
+      v_room_found := true;
+      v_eff_theme := v_room.theme_id;
+      v_eff_diff := v_room.difficulty_id;
+      v_eff_mode := 'battle';
+      v_eff_sub := v_room.battle_sub_mode;
+      v_eff_seed := v_room.seed;
+
       if p_attempt_id is not null then
         update chef_pop.battle_attempts
-        set nickname = v_clean_name,
+        set nickname = v_auth_name,
             status = 'completed',
             score = v_clamped_score,
             recipes_completed = v_clamped_recipes,
@@ -752,39 +1008,21 @@ begin
             dropped_count = v_clamped_dropped,
             played_seconds = v_clamped_sec,
             end_reason = left(coalesce(p_end_reason, ''), 64),
+            end_reason_code = left(coalesce(p_end_reason_code, ''), 32),
+            score_splits = v_clean_splits,
             submitted_at = now()
         where id = p_attempt_id
           and room_code = v_code
-          and player_id = p_player_id
-          and status = 'started';
+          and player_id = v_pid
+          and status = 'started'
+          and started_at < v_room.expires_at;
         get diagnostics v_updated_count = row_count;
       end if;
 
-      -- 사전 예약 토큰이 없었을 경우(예: 오프라인 시작 후 온라인 복귀) 잔여 횟수 내 안전 저장
-      if v_updated_count = 0 then
-        select count(*)::integer into v_used
-        from chef_pop.battle_attempts
-        where room_code = v_code and player_id = p_player_id;
-
-        if v_room.max_attempts = 0 or v_used < v_room.max_attempts then
-          insert into chef_pop.battle_attempts (
-            room_code, player_id, nickname, team, attempt_no, status,
-            score, recipes_completed, max_combo, popped_count, dropped_count,
-            played_seconds, end_reason, started_at, submitted_at
-          )
-          values (
-            v_code, p_player_id, v_clean_name,
-            case when v_room.battle_sub_mode in ('2v2', '3v3') and p_team in ('red', 'blue') then p_team else null end,
-            v_used + 1, 'completed',
-            v_clamped_score, v_clamped_recipes, v_clamped_combo, v_clamped_popped, v_clamped_dropped,
-            v_clamped_sec, left(coalesce(p_end_reason, ''), 64), now(), now()
-          );
-          v_room_accepted := true;
-        else
-          v_room_reject := 'ATTEMPTS_EXHAUSTED';
-        end if;
-      else
+      if v_updated_count > 0 then
         v_room_accepted := true;
+      else
+        v_room_reject := 'INVALID_ATTEMPT';
       end if;
 
       v_board := chef_pop.get_battle_room_scoreboard(v_code);
@@ -794,7 +1032,7 @@ begin
           (elem->>'rankNo')::integer
         into v_room_counted, v_room_rank
         from jsonb_array_elements(v_board->'players') as elem
-        where (elem->>'playerId')::uuid = p_player_id
+        where (elem->>'playerId')::uuid = v_pid
         limit 1;
 
         v_room_total := jsonb_array_length(v_board->'players');
@@ -802,26 +1040,27 @@ begin
     end if;
   end if;
 
-  -- 3) 전체 게임 기록 저장 (영구)
+  -- 3) 전체 게임 기록 저장 (영구 — 대결방 승인 시 서버 방 메타데이터 사용)
   insert into chef_pop.game_records (
     player_id, nickname, theme_id, difficulty_id, play_mode, battle_sub_mode,
     room_code, seed, score, recipes_completed, max_combo, popped_count, dropped_count,
-    played_seconds, end_reason, completed_recipe_ids
+    played_seconds, end_reason, end_reason_code, completed_recipe_ids, score_splits
   )
   values (
-    p_player_id, v_clean_name, p_theme_id, p_difficulty_id, p_play_mode, p_battle_sub_mode,
-    case when v_room.room_code is not null then v_room.room_code else null end,
-    p_seed, v_clamped_score, v_clamped_recipes, v_clamped_combo, v_clamped_popped, v_clamped_dropped,
-    v_clamped_sec, left(coalesce(p_end_reason, ''), 64), coalesce(p_completed_recipe_ids, '{}')
+    v_pid, v_auth_name, v_eff_theme, v_eff_diff, v_eff_mode, v_eff_sub,
+    case when v_room_found and v_room_accepted then v_room.room_code else null end,
+    v_eff_seed, v_clamped_score, v_clamped_recipes, v_clamped_combo, v_clamped_popped, v_clamped_dropped,
+    v_clamped_sec, left(coalesce(p_end_reason, ''), 64), left(coalesce(p_end_reason_code, ''), 32),
+    v_clean_recipes, v_clean_splits
   )
   returning id into v_record_id;
 
-  -- 4) 완성 레시피 도감 누적 (영구)
-  if p_completed_recipe_ids is not null and array_length(p_completed_recipe_ids, 1) > 0 then
-    foreach v_recipe_id in array p_completed_recipe_ids loop
+  -- 4) 완성 레시피 도감 누적 (영구, 100개 상한)
+  if array_length(v_clean_recipes, 1) > 0 then
+    foreach v_recipe_id in array v_clean_recipes loop
       if v_recipe_id is not null and btrim(v_recipe_id) <> '' then
         insert into chef_pop.recipe_collection (player_id, theme_id, recipe_id, completed_count, last_completed_at)
-        values (p_player_id, p_theme_id, left(btrim(v_recipe_id), 64), 1, now())
+        values (v_pid, v_eff_theme, left(btrim(v_recipe_id), 64), 1, now())
         on conflict (player_id, theme_id, recipe_id) do update
           set completed_count = chef_pop.recipe_collection.completed_count + 1,
               last_completed_at = now();
@@ -829,27 +1068,28 @@ begin
     end loop;
   end if;
 
-  -- 5) 전체 리더보드 순위 계산
+  -- 5) 전체 리더보드 순위 계산 (본인 기존 기록 제외)
   with best_per_player as (
     select player_id, max(score) as best_score
     from chef_pop.game_records
-    where theme_id = p_theme_id and difficulty_id = p_difficulty_id
+    where theme_id = v_eff_theme and difficulty_id = v_eff_diff
     group by player_id
   )
   select count(*)::integer + 1
   into v_board_rank
   from best_per_player
-  where best_score > v_clamped_score;
+  where best_score > v_clamped_score
+    and player_id <> v_pid;
 
-  -- 6) 동일 시드 순위 계산
+  -- 6) 동일 시드 순위 계산 (본인 기존 기록 제외)
   with best_per_seed_player as (
     select player_id, max(score) as best_score
     from chef_pop.game_records
-    where seed = p_seed
+    where seed = v_eff_seed
     group by player_id
   )
   select
-    (select count(*)::integer + 1 from best_per_seed_player where best_score > v_clamped_score),
+    (select count(*)::integer + 1 from best_per_seed_player where best_score > v_clamped_score and player_id <> v_pid),
     (select count(*)::integer from best_per_seed_player)
   into v_seed_rank, v_seed_total;
 
@@ -973,15 +1213,23 @@ begin
 end;
 $$;
 
--- RPC 실행 권한 부여
+-- RPC 실행 권한 부여 및 관리용 정리 함수 권한 회수
+revoke all on function chef_pop.prune_expired_battle_details(integer) from public, anon, authenticated;
+grant execute on function chef_pop.prune_expired_battle_details(integer) to service_role;
+
+grant execute on function chef_pop.resolve_player_id(uuid) to anon, authenticated;
+grant execute on function chef_pop.get_player_profile(uuid) to anon, authenticated;
+grant execute on function chef_pop.get_player_history(uuid, integer) to anon, authenticated;
+grant execute on function chef_pop.get_player_recipe_collection(uuid, text) to anon, authenticated;
+grant execute on function chef_pop.get_difficulty_avg_score(text, text) to anon, authenticated;
 grant execute on function chef_pop.upsert_player(uuid, text) to anon, authenticated;
 grant execute on function chef_pop.create_battle_room(
-  text, bigint, text, text, text, integer, text, integer, uuid, text
+  text, bigint, text, text, text, integer, text, integer, uuid, text, boolean, integer
 ) to anon, authenticated;
 grant execute on function chef_pop.get_battle_room_scoreboard(text) to anon, authenticated;
 grant execute on function chef_pop.start_battle_attempt(text, uuid, text, text) to anon, authenticated;
 grant execute on function chef_pop.submit_game_record(
-  uuid, text, text, text, text, text, bigint, integer, integer, integer, integer, integer, integer, text, text[], text, bigint, text
+  uuid, text, text, text, text, text, bigint, integer, integer, integer, integer, integer, integer, text, text[], text, bigint, text, text, integer[]
 ) to anon, authenticated;
 grant execute on function chef_pop.get_leaderboard(text, text, integer) to anon, authenticated;
 grant execute on function chef_pop.get_seed_ranking(bigint, integer) to anon, authenticated;

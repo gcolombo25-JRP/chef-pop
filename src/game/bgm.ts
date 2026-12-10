@@ -202,6 +202,7 @@ export class ProceduralBgm {
 
   private timerId: number | null = null;
   private isPlaying = false;
+  private muted = false;
   private mode: BgmMode = 'normal';
   private urgency = 0; // 0 (여유) ~ 1 (타임아웃 직전)
   private nextStepTime = 0;
@@ -217,10 +218,14 @@ export class ProceduralBgm {
   }
 
   public setMuted(muted: boolean): void {
+    this.muted = muted;
     if (!this.ctx || !this.output) return;
     const now = this.ctx.currentTime;
     this.output.gain.cancelScheduledValues(now);
     this.output.gain.setTargetAtTime(muted ? 0.0001 : 0.24, now, 0.04);
+    if (!muted && this.isPlaying) {
+      this.nextStepTime = Math.max(this.nextStepTime, now + 0.04);
+    }
   }
 
   public setMode(mode: BgmMode, urgency = 0): void {
@@ -248,6 +253,13 @@ export class ProceduralBgm {
     }
   }
 
+  public detach(): void {
+    this.stop();
+    this.ctx = null;
+    this.output = null;
+    this.noiseBuffer = null;
+  }
+
   private getBpm(): number {
     // 20초 이하로 내려갈수록 템포를 점진적으로 가속해 플레이어를 몰아붙임
     if (this.mode === 'fever') return 144 + this.urgency * 14;
@@ -258,6 +270,14 @@ export class ProceduralBgm {
 
   private scheduler(): void {
     if (!this.ctx || !this.isPlaying) return;
+    if (this.muted) {
+      this.nextStepTime = this.ctx.currentTime + 0.05;
+      return;
+    }
+    // 백그라운드 탭 복귀 시 밀린 노트가 한꺼번에 생성되는 AudioNode 폭주 방지
+    if (this.ctx.currentTime - this.nextStepTime > 0.35) {
+      this.nextStepTime = this.ctx.currentTime + 0.04;
+    }
     const lookaheadSec = 0.12;
 
     while (this.nextStepTime < this.ctx.currentTime + lookaheadSec) {

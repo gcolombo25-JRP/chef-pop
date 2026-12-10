@@ -1,3 +1,8 @@
+import {
+  DEFAULT_FUN_FEATURES,
+  decodeFunFeaturesBitmask,
+  encodeFunFeaturesBitmask,
+} from './funFeatures';
 import { DIFFICULTIES, THEMES } from './themes';
 import type {
   BattleDurationMinutes,
@@ -72,7 +77,15 @@ export function formatRulesSummary(rules: BattleRules): string {
 export function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = 'CP';
-  for (let i = 0; i < 6; i++) {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < 8; i++) {
+      out += chars[bytes[i] % chars.length];
+    }
+    return out;
+  }
+  for (let i = 0; i < 8; i++) {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;
@@ -112,28 +125,38 @@ export function parseInviteFromUrl(): ParsedInvite {
   const scoreParam = params.get('score') as BattleScoringMode | null;
   const durParam = params.get('dur');
   const stopParam = params.get('stop');
+  const fxParam = params.get('fx');
 
-  const parsedSeed = seedParam ? Number.parseInt(seedParam, 10) : NaN;
-  const parsedTarget = targetParam ? Number.parseInt(targetParam, 10) : NaN;
+  const parsePositiveInt = (raw: string | null, maxVal: number): number => {
+    if (!raw) return NaN;
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return NaN;
+    const val = Number(trimmed);
+    return Number.isSafeInteger(val) && val >= 1 && val <= maxVal ? val : NaN;
+  };
+
+  const validRoom = roomParam && /^[A-Z0-9_-]{4,24}$/.test(roomParam) ? roomParam : undefined;
+  const parsedSeed = parsePositiveInt(seedParam, 2147483647);
+  const parsedTarget = parsePositiveInt(targetParam, 5000000);
   const parsedAtt = attParam !== null ? Number.parseInt(attParam, 10) : NaN;
   const parsedDur = durParam !== null ? Number.parseInt(durParam, 10) : NaN;
   const validAtt = VALID_ATTEMPTS.find((v) => v === parsedAtt) ?? DEFAULT_BATTLE_RULES.maxAttempts;
   const validDur = VALID_DURATIONS.find((v) => v === parsedDur) ?? DEFAULT_BATTLE_RULES.durationMinutes;
   const stopOnTarget = stopParam === '1';
-
-  const hasInviteParams = Boolean(roomParam || seedParam || themeParam || modeParam);
+  const parsedFxMask = fxParam && /^\d+$/.test(fxParam.trim()) ? Number(fxParam.trim()) : 0;
+  const funFeatures =
+    parsedFxMask > 0 ? decodeFunFeaturesBitmask(parsedFxMask) : { ...DEFAULT_FUN_FEATURES };
 
   return {
-    isInvited: hasInviteParams && (Boolean(roomParam) || Number.isFinite(parsedSeed)),
+    isInvited: Boolean(validRoom || Number.isFinite(parsedSeed)),
     config: {
       themeId: themeParam && VALID_THEMES.includes(themeParam) ? themeParam : defaultConfig.themeId,
       difficultyId:
         diffParam && VALID_DIFFS.includes(diffParam) ? diffParam : defaultConfig.difficultyId,
-      playMode:
-        roomParam || (modeParam && VALID_MODES.includes(modeParam))
-          ? roomParam
-            ? 'battle'
-            : (modeParam as PlayMode)
+      playMode: validRoom
+        ? 'battle'
+        : modeParam && VALID_MODES.includes(modeParam)
+          ? modeParam
           : defaultConfig.playMode,
       battleSubMode:
         subParam && VALID_SUBS.includes(subParam) ? subParam : defaultConfig.battleSubMode,
@@ -145,15 +168,14 @@ export function parseInviteFromUrl(): ParsedInvite {
             : DEFAULT_BATTLE_RULES.scoringMode,
         durationMinutes: validDur,
         stopOnTarget,
-        targetScore:
-          Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : undefined,
+        targetScore: Number.isFinite(parsedTarget) ? parsedTarget : undefined,
       },
       team: 'red',
-      roomCode: roomParam && /^[A-Z0-9_-]{4,24}$/.test(roomParam) ? roomParam : undefined,
-      seed: Number.isFinite(parsedSeed) && parsedSeed > 0 ? parsedSeed : undefined,
-      challengeTarget:
-        Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : undefined,
+      roomCode: validRoom,
+      seed: Number.isFinite(parsedSeed) ? parsedSeed : undefined,
+      challengeTarget: Number.isFinite(parsedTarget) ? parsedTarget : undefined,
       stopOnTarget,
+      funFeatures,
     },
   };
 }
@@ -164,7 +186,10 @@ export function buildInviteUrl(
   targetScore?: number,
   roomCode?: string,
 ): string {
-  const base = `${window.location.origin}${window.location.pathname}`;
+  const base =
+    typeof window === 'undefined'
+      ? 'https://snappop90.pages.dev/'
+      : `${window.location.origin}${window.location.pathname}`;
   const params = new URLSearchParams({
     theme: config.themeId,
     diff: config.difficultyId,
@@ -187,6 +212,10 @@ export function buildInviteUrl(
   const effectiveTarget = targetScore ?? config.battleRules.targetScore;
   if (effectiveTarget && effectiveTarget > 0) {
     params.set('target', String(effectiveTarget));
+  }
+  const fxMask = encodeFunFeaturesBitmask(config.funFeatures);
+  if (fxMask > 0) {
+    params.set('fx', String(fxMask));
   }
   return `${base}?${params.toString()}`;
 }

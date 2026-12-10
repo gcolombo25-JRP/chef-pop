@@ -77,6 +77,7 @@ export class SoundManager {
   private lastSpokenAt = 0;
   private koVoice: SpeechSynthesisVoice | null = null;
   private voicesBound = false;
+  private voicesChangedHandler: (() => void) | null = null;
 
   public getPrefs(): AudioPrefs {
     return { ...this.prefs };
@@ -134,6 +135,7 @@ export class SoundManager {
     pickKoreanVoice();
     if (!this.voicesBound) {
       this.voicesBound = true;
+      this.voicesChangedHandler = pickKoreanVoice;
       synth.addEventListener?.('voiceschanged', pickKoreanVoice);
     }
   }
@@ -213,8 +215,18 @@ export class SoundManager {
   }
 
   public dispose(): void {
-    this.bgm.stop();
+    this.bgm.detach();
     this.cancelSpeech();
+    if (
+      this.voicesBound &&
+      this.voicesChangedHandler &&
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window
+    ) {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', this.voicesChangedHandler);
+      this.voicesBound = false;
+      this.voicesChangedHandler = null;
+    }
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;

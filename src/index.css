@@ -527,6 +527,7 @@ body,
   justify-content: center;
   align-items: center;
   overflow: hidden;
+  background: #0c1020;
 }
 
 .game-canvas {
@@ -3656,7 +3657,7 @@ body,
   font-size: 17px;
 }
 
-.app-shell[data-ui-zoom='1.15'] .nickname-save-btn {
+.app-shell[data-ui-zoom='1.15'] .nick-register-btn {
   font-size: 16px;
 }
 
@@ -3833,7 +3834,7 @@ body,
   font-size: 18px;
 }
 
-.app-shell[data-ui-zoom='1.25'] .nickname-save-btn {
+.app-shell[data-ui-zoom='1.25'] .nick-register-btn {
   font-size: 17px;
 }
 
@@ -3973,4 +3974,300 @@ body,
 
 .app-shell[data-ui-zoom='1.25'] .lb-filter-btn {
   font-size: 16px;
+}
+
+/* ==========================================
+   Phase 2: 재미 기능 선택 · 데모 바 · 셰프 호칭
+   ========================================== */
+.fun-features-box {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: rgba(11, 16, 36, 0.72);
+  border: 1px solid rgba(92, 236, 255, 0.22);
+}
+
+.fun-features-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+
+.fun-features-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.fun-base-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 212, 59, 0.16);
+  border: 1px solid rgba(255, 212, 59, 0.45);
+  color: #ffd43b;
+}
+
+.fun-features-bulk {
+  display: flex;
+  gap: 4px;
+}
+
+.fun-bulk-btn {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.75);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.fun-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.fun-check-pill {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  padding: 6px 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.fun-check-pill.checked {
+  border-color: rgba(0, 229, 255, 0.7);
+  background: rgba(0, 229, 255, 0.12);
+  color: #ffffff;
+}
+
+.fun-check-box {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(148, 163, 184, 0.6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #0b1024;
+  background: transparent;
+}
+
+.fun-check-pill.checked .fun-check-box {
+  background: #00e5ff;
+  border-color: #00e5ff;
+}
+
+.fun-check-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fun-check-label {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fun-check-desc {
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.2;
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fun-invited-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  font-size: 11.5px;
+  color: #e2e8f0;
+}
+
+.fun-invited-chip {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(92, 236, 255, 0.35);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cta-row.dual-sub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.btn-demo {
+  border: 1px solid rgba(92, 236, 255, 0.55);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(181, 55, 255, 0.2));
+  color: #80f3ff;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border-bottom: 1px solid rgba(0, 229, 255, 0.35);
+  font-size: 12px;
+  color: #80f3ff;
+  font-weight: 800;
+}
+
+.demo-bar-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.demo-mini-btn {
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.demo-mini-btn.primary {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.22);
+  color: #ffffff;
+}
+
+.demo-mini-btn.danger {
+  border-color: rgba(255, 92, 124, 0.55);
+  background: rgba(255, 59, 92, 0.2);
+  color: #ffc9d4;
+}
+
+.vip-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffd43b, #ff922b);
+  color: #1a1204;
+}
+
+.recipe-chip.golden-next {
+  box-shadow: 0 0 8px rgba(255, 212, 59, 0.55);
+}
+
+.golden-order-tag {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffd43b;
+  margin-right: 1px;
+}
+
+.btn-fuse {
+  border: 1.5px solid #e599f7;
+  background: linear-gradient(135deg, rgba(181, 55, 255, 0.45), rgba(255, 46, 147, 0.45));
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 6px 9px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chef-title-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid #ffd43b;
+  text-align: left;
+}
+
+.chef-title-badge {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.chef-title-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.chef-title-text strong {
+  font-size: 14.5px;
+  font-weight: 900;
+}
+
+.chef-title-text span {
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.end-fun-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 6px;
+}
+
+.end-fun-tags span {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: #80f3ff;
 }

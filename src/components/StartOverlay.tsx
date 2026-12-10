@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  DEFAULT_FUN_FEATURES,
+  FUN_FEATURE_LIST,
+  countActiveFunFeatures,
+} from '../game/funFeatures';
+import {
   BATTLE_ATTEMPT_OPTIONS,
   BATTLE_DURATION_OPTIONS,
   BATTLE_SCORING_OPTIONS,
@@ -22,6 +27,7 @@ import type {
   BattleSubMode,
   BattleTeam,
   DifficultyId,
+  FunFeatureId,
   GameConfig,
   PlayMode,
   ThemeId,
@@ -70,8 +76,11 @@ interface StartOverlayProps {
   onChangeDurationMinutes: (durationMinutes: BattleDurationMinutes) => void;
   onChangeStopOnTarget: (stopOnTarget: boolean, autoTargetScore: number) => void;
   onChangeTeam: (team: BattleTeam) => void;
+  onToggleFunFeature: (id: FunFeatureId) => void;
+  onSetAllFunFeatures: (enabled: boolean) => void;
   onLeaveInvitedRoom: () => void;
   onStart: () => void;
+  onStartDemo: () => void;
   onOpenInviteCard: () => void;
   onOpenIntroCard: () => void;
   onOpenRulesCard: () => void;
@@ -232,8 +241,11 @@ export function StartOverlay({
   onChangeDurationMinutes,
   onChangeStopOnTarget,
   onChangeTeam,
+  onToggleFunFeature,
+  onSetAllFunFeatures,
   onLeaveInvitedRoom,
   onStart,
+  onStartDemo,
   onOpenInviteCard,
   onOpenIntroCard,
   onOpenRulesCard,
@@ -571,6 +583,17 @@ export function StartOverlay({
                 </div>
               </div>
             )}
+
+            {countActiveFunFeatures(config.funFeatures) > 0 && (
+              <div className="fun-invited-summary">
+                <span>✨ 적용된 재미 기능:</span>
+                {FUN_FEATURE_LIST.filter((f) => config.funFeatures?.[f.id]).map((f) => (
+                  <span key={f.id} className="fun-invited-chip">
+                    {f.icon} {f.label}
+                  </span>
+                ))}
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -778,6 +801,58 @@ export function StartOverlay({
                   </div>
                 </>
               )}
+            </div>
+
+            {/* 3-1. 재미 강화 기능 (셰프 호칭 기본 + v체크 다중 선택) */}
+            <div className="fun-features-box">
+              <div className="fun-features-head">
+                <div className="fun-features-title">
+                  <span>✨ 재미 기능 선택</span>
+                  <span className="fun-base-badge">🏅 셰프 호칭 (기본 ON)</span>
+                </div>
+                <div className="fun-features-bulk">
+                  <button
+                    type="button"
+                    className="fun-bulk-btn"
+                    onClick={() => onSetAllFunFeatures(true)}
+                  >
+                    전체 켜기
+                  </button>
+                  <button
+                    type="button"
+                    className="fun-bulk-btn"
+                    onClick={() => onSetAllFunFeatures(false)}
+                  >
+                    전체 끄기
+                  </button>
+                </div>
+              </div>
+              <div className="fun-check-grid">
+                {FUN_FEATURE_LIST.map((feat) => {
+                  const checked = Boolean((config.funFeatures ?? DEFAULT_FUN_FEATURES)[feat.id]);
+                  return (
+                    <button
+                      key={feat.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      className={`fun-check-pill${checked ? ' checked' : ''}`}
+                      onClick={() => onToggleFunFeature(feat.id)}
+                      title={feat.shortDesc}
+                    >
+                      <span className="fun-check-box" aria-hidden="true">
+                        {checked ? '✓' : ''}
+                      </span>
+                      <span className="fun-check-meta">
+                        <span className="fun-check-label">
+                          {feat.icon} {feat.label}
+                        </span>
+                        <span className="fun-check-desc">{feat.shortDesc}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </>
         )}
@@ -1044,9 +1119,19 @@ export function StartOverlay({
                   : '🔥 요리 시작하기'}
           </button>
         )}
-        <button type="button" className="btn-exit btn-exit-app-sub" onClick={onExitApp}>
-          🚪 게임 종료
-        </button>
+        <div className="cta-row dual-sub">
+          <button
+            type="button"
+            className="btn-demo"
+            onClick={onStartDemo}
+            title="체크된 재미 기능으로 AI 자동 데모 플레이"
+          >
+            🤖 데모 플레이
+          </button>
+          <button type="button" className="btn-exit btn-exit-app-sub" onClick={onExitApp}>
+            🚪 게임 종료
+          </button>
+        </div>
       </div>
     </div>
   );

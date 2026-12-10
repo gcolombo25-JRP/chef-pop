@@ -11,8 +11,6 @@ import {
   FEVER_DURATION_SEC,
   GAME_DURATION_SEC,
   HINT_SCORE_MULTIPLIER,
-  ITEM_SLOT_0_X,
-  ITEM_SLOT_1_X,
   ITEM_TYPES,
   LAUNCHER_X,
   MASS_DROP_BONUS_THRESHOLD,
@@ -27,6 +25,11 @@ import {
   TARGET_MOCK_SCORE,
   URGENT_TIME_SEC,
 } from './constants';
+import { chooseDemoAction } from './demoBot';
+import {
+  DEFAULT_FUN_FEATURES,
+  evaluateChefTitle,
+} from './funFeatures';
 import {
   colsInRow,
   ensureRow,
@@ -38,8 +41,9 @@ import {
   gridToPixel,
   pickActiveColor,
 } from './grid';
+import { clampViewportHeight, computeBoardLayout, type BoardLayout } from './layout';
 import { drawGame } from './renderer';
-import { createSeededRNG } from './rng';
+import { createSeededStreams, type SeededStreams } from './rng';
 import { DIFFICULTIES, THEMES, pickNextRecipeForTheme } from './themes';
 import type {
   Ball,
@@ -48,9 +52,12 @@ import type {
   ColorDef,
   DifficultyDef,
   DifficultyId,
+  EndReasonCode,
   EndSummary,
   FallingBall,
   FallingKind,
+  FunFeatures,
+  FusionType,
   GameConfig,
   GameState,
   GameStats,
@@ -111,8 +118,9 @@ export class ChefPopEngine {
   private targetScore = TARGET_MOCK_SCORE;
   private stopOnTarget = false;
   private canvasHeight = CANVAS_HEIGHT;
+  private layout: BoardLayout = computeBoardLayout(CANVAS_HEIGHT);
 
-  private rng: () => number = createSeededRNG(Date.now());
+  private streams: SeededStreams = createSeededStreams(Date.now());
   private state: GameState = 'idle';
   private paused = false;
   private grid: Grid = [];
@@ -142,11 +150,47 @@ export class ChefPopEngine {
   private steamPuffs: SteamPuff[] = [];
   private popups: ScorePopup[] = [];
   private servingTrays: ServingTray[] = [];
-  private stats: GameStats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+  private stats: GameStats = {
+    popped: 0,
+    dropped: 0,
+    maxCombo: 0,
+    recipesCompleted: 0,
+    bankShots: 0,
+    feverCount: 0,
+    perfectOrders: 0,
+    oneShotDishes: 0,
+    vipCompleted: 0,
+    fusionsUsed: 0,
+    hourglassDrops: 0,
+    clutchSaves: 0,
+    lastOrderScore: 0,
+  };
   private scoreBreakdown: ScoreBreakdown = { pop: 0, combo: 0, drop: 0, recipe: 0, bonus: 0 };
   private completedRecipeIds: string[] = [];
   private playedElapsedSec = 0;
+  private scoreSplits: number[] = [];
+  private nextSplitSec = 15;
   private endSummary: EndSummary | null = null;
+
+  private funFeatures: FunFeatures = { ...DEFAULT_FUN_FEATURES };
+  private isDemo = false;
+  private demoSpeed: 1 | 2 = 1;
+  private demoTimer = 0;
+  private demoPendingAngle: number | null = null;
+  private hitStopTimer = 0;
+  private warnedLastOrder = false;
+  private recipeOrderIndex = 0;
+  private recipeOrderBroken = false;
+  private shotRecipeCredits = 0;
+  private vipActive = false;
+  private vipTimeLeft = 0;
+  private vipBonusTimeGranted = 0;
+  private hourglassBonusTimeGranted = 0;
+  private lastSwapAt = -10;
+  private rapidSwapCount = 0;
+  private shakerCooldown = false;
+  private crossBeamBombed = false;
+  private shotDroppedCount = 0;
 
   private currentRecipe: RecipeDef | null = null;
   private recipeProgress: Map<number, number> = new Map();
@@ -171,6 +215,10 @@ export class ChefPopEngine {
   private loadPulse = 0;
 
   private lastHudKey = '';
+  private lastItemsKey = '';
+  private cachedItemsTuple: [ItemDef | null, ItemDef | null] = [null, null];
+  private lastRecipeSnapKey = '';
+  private cachedRecipeSnapshot: RecipeSnapshot | null = null;
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
@@ -190,28 +238,73 @@ export class ChefPopEngine {
   }
 
   private get launcherY(): number {
-    return this.canvasHeight - 46;
+    return this.layout.launcherY;
   }
 
   private get deadlineY(): number {
-    return this.launcherY - 46;
+    return this.layout.deadlineY;
   }
 
   private get swapPreviewY(): number {
-    return this.launcherY + 6;
-  }
-
-  private get potY(): number {
-    return this.canvasHeight - 34;
+    return this.layout.swapPreviewY;
   }
 
   private get potRimY(): number {
-    return this.potY - 22;
+    return this.layout.potRimY;
+  }
+
+  private isPlaying(): boolean {
+    return this.state === 'playing';
+  }
+
+  private isLastOrderActive(): boolean {
+    return this.funFeatures.lastOrder && this.timeLeft <= 15 && this.state === 'playing';
+  }
+
+  private canFuseItems(): boolean {
+    return (
+      this.funFeatures.itemFusion &&
+      this.state === 'playing' &&
+      !this.paused &&
+      !this.projectile &&
+      Boolean(
+        this.items[0] &&
+          this.items[1] &&
+          this.currentBall &&
+          !this.currentBall.itemType &&
+          !this.currentBall.fusionType,
+      )
+    );
+  }
+
+  private getActiveGimmickBadge(): string | null {
+    if (!this.funFeatures.themeGimmick || this.state !== 'playing') return null;
+    if (this.themeId === 'banchan') return '🍲 강불: 요리완성 시 천장↑';
+    if (this.themeId === 'tanghulu') {
+      return this.currentBall?.sugarCoated ? '🍡 설탕코팅 ON (2개 팝!)' : `🍡 3콤보 시 2매치 (${Math.min(3, this.combo)}/3)`;
+    }
+    return this.currentBall?.shakerSplash ? '🍸 스플래시 장전!' : '🍸 연속교체×2 스플래시';
+  }
+
+  public getState(): GameState {
+    return this.state;
+  }
+
+  public getEndSummary(): EndSummary | null {
+    return this.endSummary;
+  }
+
+  public setDemoSpeed(speed: 1 | 2): void {
+    this.demoSpeed = speed;
+    this.emitHudIfChanged(true);
   }
 
   public setViewportHeight(height: number): void {
-    const clamped = Math.max(520, Math.min(860, Math.round(height)));
-    this.canvasHeight = clamped;
+    const clamped = clampViewportHeight(height);
+    if (clamped !== this.canvasHeight) {
+      this.canvasHeight = clamped;
+      this.layout = computeBoardLayout(clamped);
+    }
   }
 
   public getViewportHeight(): number {
@@ -266,8 +359,25 @@ export class ChefPopEngine {
   public resumeGame(): void {
     if (this.state !== 'playing' || !this.paused) return;
     this.paused = false;
+    this.lastBgmMode = 'normal';
     this.sfx.init();
     this.sfx.startBgm();
+    const urgency =
+      this.timeLeft <= URGENT_TIME_SEC
+        ? Math.min(1, (URGENT_TIME_SEC - this.timeLeft) / URGENT_TIME_SEC)
+        : 0;
+    const mode: BgmMode =
+      this.feverTimer > 0
+        ? 'fever'
+        : this.timeLeft <= CRITICAL_TIME_SEC
+          ? 'critical'
+          : this.timeLeft <= URGENT_TIME_SEC
+            ? 'urgent'
+            : 'normal';
+    if (mode !== 'normal' || urgency > 0) {
+      this.lastBgmMode = mode;
+      this.sfx.setBgmMode(mode, urgency);
+    }
     this.emitHudIfChanged(true);
   }
 
@@ -283,6 +393,49 @@ export class ChefPopEngine {
     this.recipeNeededColors = next;
   }
 
+  private getStableItemsTuple(): [ItemDef | null, ItemDef | null] {
+    const itemsKey = `${this.items[0]?.type ?? '-'}|${this.items[1]?.type ?? '-'}`;
+    if (itemsKey !== this.lastItemsKey) {
+      this.lastItemsKey = itemsKey;
+      this.cachedItemsTuple = [this.items[0], this.items[1]];
+    }
+    return this.cachedItemsTuple;
+  }
+
+  private getStableRecipeSnapshot(): RecipeSnapshot | null {
+    if (!this.currentRecipe) {
+      this.lastRecipeSnapKey = '-';
+      this.cachedRecipeSnapshot = null;
+      return null;
+    }
+    const progressPart = this.currentRecipe.requirements
+      .map((req) => Math.min(req.count, this.recipeProgress.get(req.colorId) ?? 0))
+      .join(',');
+    const flashName = this.recipeFlashTimer > 0 ? this.justCompletedName : null;
+    const vipSec = this.vipActive ? Math.max(0, Math.ceil(this.vipTimeLeft)) : 0;
+    const goldenNext = this.getGoldenNextColorId();
+    const recipeSnapKey = `${this.themeId}:${this.currentRecipe.id}:${this.stats.recipesCompleted}:${flashName ?? ''}:${progressPart}:${this.vipActive ? 1 : 0}:${vipSec}:${goldenNext ?? '-'}`;
+    if (recipeSnapKey !== this.lastRecipeSnapKey || !this.cachedRecipeSnapshot) {
+      this.lastRecipeSnapKey = recipeSnapKey;
+      this.cachedRecipeSnapshot = this.buildRecipeSnapshot();
+    }
+    return this.cachedRecipeSnapshot;
+  }
+
+  private getGoldenNextColorId(): number | null {
+    if (!this.funFeatures.goldenOrder || !this.currentRecipe || this.recipeOrderBroken) {
+      return null;
+    }
+    const reqs = this.currentRecipe.requirements;
+    for (let i = this.recipeOrderIndex; i < reqs.length; i++) {
+      const req = reqs[i];
+      if ((this.recipeProgress.get(req.colorId) ?? 0) < req.count) {
+        return req.colorId;
+      }
+    }
+    return null;
+  }
+
   private buildRecipeSnapshot(): RecipeSnapshot | null {
     if (!this.currentRecipe) return null;
     return {
@@ -292,6 +445,9 @@ export class ChefPopEngine {
       bonusScore: this.currentRecipe.bonusScore,
       completedCount: this.stats.recipesCompleted,
       justCompletedName: this.recipeFlashTimer > 0 ? this.justCompletedName : null,
+      isVip: this.vipActive,
+      vipTimeLeftSec: this.vipActive ? Math.max(0, Math.ceil(this.vipTimeLeft)) : undefined,
+      goldenNextColorId: this.getGoldenNextColorId(),
       items: this.currentRecipe.requirements.map((req) => {
         const col = this.getColorDef(req.colorId);
         return {
@@ -324,16 +480,22 @@ export class ChefPopEngine {
       isFever: this.feverTimer > 0 && this.state === 'playing',
       hintActive: this.hintActive && this.state === 'playing',
       gaugePct: Math.min(100, Math.round((this.gauge / this.getDifficulty().gaugeMax) * 100)),
-      items: [this.items[0], this.items[1]],
-      recipe: this.buildRecipeSnapshot(),
+      items: this.getStableItemsTuple(),
+      recipe: this.getStableRecipeSnapshot(),
       endSummary: this.endSummary,
+      isDemo: this.isDemo,
+      demoSpeed: this.demoSpeed,
+      isLastOrder: this.isLastOrderActive(),
+      canFuseItems: this.canFuseItems(),
+      activeGimmickBadge: this.getActiveGimmickBadge(),
+      funFeatures: { ...this.funFeatures },
     };
   }
 
   private emitHudIfChanged(force = false): void {
     const snap = this.getHudSnapshot();
     const recipeKey = snap.recipe
-      ? `${snap.recipe.id}:${snap.recipe.completedCount}:${snap.recipe.justCompletedName ?? ''}:${snap.recipe.items.map((it) => it.current).join(',')}`
+      ? `${snap.recipe.id}:${snap.recipe.completedCount}:${snap.recipe.justCompletedName ?? ''}:${snap.recipe.isVip ? 1 : 0}:${snap.recipe.vipTimeLeftSec ?? 0}:${snap.recipe.goldenNextColorId ?? '-'}:${snap.recipe.items.map((it) => it.current).join(',')}`
       : '-';
     const key = [
       snap.state,
@@ -356,6 +518,11 @@ export class ChefPopEngine {
       snap.items[1]?.type ?? '-',
       recipeKey,
       snap.endSummary ? snap.endSummary.reason : '-',
+      snap.isDemo ? 1 : 0,
+      snap.demoSpeed,
+      snap.isLastOrder ? 1 : 0,
+      snap.canFuseItems ? 1 : 0,
+      snap.activeGimmickBadge ?? '-',
     ].join('|');
 
     if (force || key !== this.lastHudKey) {
@@ -431,10 +598,10 @@ export class ChefPopEngine {
         }
 
         let color: number;
-        if (neighborColors.length > 0 && this.rng() < clusterRate) {
-          color = neighborColors[Math.floor(this.rng() * neighborColors.length)];
+        if (neighborColors.length > 0 && this.streams.board() < clusterRate) {
+          color = neighborColors[Math.floor(this.streams.board() * neighborColors.length)];
         } else {
-          color = Math.floor(this.rng() * activeCount);
+          color = Math.floor(this.streams.board() * activeCount);
         }
         this.grid[r][c] = { color };
       }
@@ -450,10 +617,33 @@ export class ChefPopEngine {
     this.stopOnTarget = Boolean(config?.stopOnTarget);
     this.currentSeed = config?.seed ?? Math.floor(100000 + Math.random() * 899999);
 
+    this.funFeatures = config?.funFeatures
+      ? { ...DEFAULT_FUN_FEATURES, ...config.funFeatures }
+      : { ...DEFAULT_FUN_FEATURES };
+    this.isDemo = Boolean(config?.isDemo);
+    this.demoSpeed = 1;
+    this.demoTimer = 0.25;
+    this.demoPendingAngle = null;
+    this.hitStopTimer = 0;
+    this.warnedLastOrder = false;
+    this.recipeOrderIndex = 0;
+    this.recipeOrderBroken = false;
+    this.shotRecipeCredits = 0;
+    this.vipActive = false;
+    this.vipTimeLeft = 0;
+    this.vipBonusTimeGranted = 0;
+    this.hourglassBonusTimeGranted = 0;
+    this.lastSwapAt = -10;
+    this.rapidSwapCount = 0;
+    this.shakerCooldown = false;
+    this.crossBeamBombed = false;
+    this.shotDroppedCount = 0;
+
     this.sfx.init();
-    this.rng = createSeededRNG(this.currentSeed);
+    this.streams = createSeededStreams(this.currentSeed);
     const diff = this.getDifficulty();
     this.fillRowsClustered(diff.initialRows, diff.clusterRate);
+    this.seedHourglassBubbles();
 
     this.ceilingY = 0;
     this.shotCount = 0;
@@ -488,10 +678,26 @@ export class ChefPopEngine {
     this.highlightedCells = new Set();
     this.recipeNeededColors = new Set();
     this.loadPulse = 0;
-    this.stats = { popped: 0, dropped: 0, maxCombo: 0, recipesCompleted: 0 };
+    this.stats = {
+      popped: 0,
+      dropped: 0,
+      maxCombo: 0,
+      recipesCompleted: 0,
+      bankShots: 0,
+      feverCount: 0,
+      perfectOrders: 0,
+      oneShotDishes: 0,
+      vipCompleted: 0,
+      fusionsUsed: 0,
+      hourglassDrops: 0,
+      clutchSaves: 0,
+      lastOrderScore: 0,
+    };
     this.scoreBreakdown = { pop: 0, combo: 0, drop: 0, recipe: 0, bonus: 0 };
     this.completedRecipeIds = [];
     this.playedElapsedSec = 0;
+    this.scoreSplits = [];
+    this.nextSplitSec = 15;
     this.endSummary = null;
 
     this.currentRecipe = pickNextRecipeForTheme(
@@ -499,7 +705,7 @@ export class ChefPopEngine {
       this.difficultyId,
       0,
       null,
-      this.rng,
+      this.streams.recipes,
       this.getPresentColors(),
     );
     this.recipeProgress = new Map();
@@ -508,8 +714,15 @@ export class ChefPopEngine {
     this.recipeFlashTimer = 0;
 
     const activeCount = this.getDifficulty().activeIngredients;
-    this.currentBall = { color: pickActiveColor(this.grid, this.rng, activeCount), itemType: null };
-    this.nextBall = { color: pickActiveColor(this.grid, this.rng, activeCount), itemType: null };
+    this.currentBall = {
+      color: pickActiveColor(this.grid, this.streams.ballQueue, activeCount),
+      itemType: null,
+    };
+    this.nextBall = {
+      color: pickActiveColor(this.grid, this.streams.ballQueue, activeCount),
+      itemType: null,
+    };
+    this.syncBallGimmickState();
     this.paused = false;
     this.state = 'playing';
 
@@ -517,9 +730,11 @@ export class ChefPopEngine {
     this.emitHudIfChanged(true);
   }
 
-  private endGame(reason: string): void {
+  private endGame(reason: string, code: EndReasonCode): void {
+    if (this.state !== 'playing') return;
     this.state = 'ended';
     this.paused = false;
+    this.projectile = null;
     this.feverTimer = 0;
     this.isAiming = false;
     this.hintActive = false;
@@ -530,7 +745,7 @@ export class ChefPopEngine {
     this.sfx.stopBgm();
     this.sfx.cancelSpeech();
 
-    const isNewRecord = this.score > this.bestScore;
+    const isNewRecord = !this.isDemo && this.score > this.bestScore;
     if (isNewRecord) {
       this.bestScore = this.score;
       saveBestScore(this.bestScore);
@@ -538,8 +753,21 @@ export class ChefPopEngine {
 
     this.sfx.gameOver(isNewRecord);
 
+    const finalSplits = [...this.scoreSplits];
+    while (finalSplits.length < 6) {
+      finalSplits.push(this.score);
+    }
+
+    const chefTitle = evaluateChefTitle({
+      finalScore: this.score,
+      stats: this.stats,
+      scoreBreakdown: this.scoreBreakdown,
+      endReasonCode: code,
+    });
+
     this.endSummary = {
       reason,
+      endReasonCode: code,
       finalScore: this.score,
       bestScore: this.bestScore,
       isNewRecord,
@@ -552,19 +780,126 @@ export class ChefPopEngine {
       seed: this.currentSeed,
       playedSeconds: Math.max(1, Math.round(this.playedElapsedSec)),
       completedRecipeIds: [...this.completedRecipeIds],
+      scoreSplits: finalSplits.slice(0, 6),
+      chefTitle,
+      isDemo: this.isDemo,
+      funFeatures: { ...this.funFeatures },
     };
 
+    this.emitHudIfChanged(true);
+  }
+
+  private seedHourglassBubbles(): void {
+    if (!this.funFeatures.hourglass) return;
+    let existing = 0;
+    for (let r = 0; r < this.grid.length; r++) {
+      for (let c = 0; c < this.grid[r].length; c++) {
+        if (this.grid[r][c]?.special === 'hourglass') existing++;
+      }
+    }
+    const candidateRows = [1, 2].filter((r) => r < this.grid.length);
+    for (const r of candidateRows) {
+      if (existing >= 2) break;
+      const cols = colsInRow(r);
+      const c = Math.floor(this.streams.gimmicks() * cols);
+      const cell = this.grid[r]?.[c];
+      if (cell && cell.special !== 'hourglass') {
+        cell.special = 'hourglass';
+        existing++;
+      }
+    }
+  }
+
+  private syncBallGimmickState(): void {
+    if (!this.currentBall || this.currentBall.itemType || this.currentBall.fusionType) return;
+    if (
+      this.funFeatures.themeGimmick &&
+      this.themeId === 'tanghulu' &&
+      this.combo > 0 &&
+      this.combo % 3 === 0
+    ) {
+      this.currentBall.sugarCoated = true;
+    }
+  }
+
+  private performSwap(): void {
+    if (!this.currentBall || !this.nextBall || this.currentBall.itemType || this.currentBall.fusionType) {
+      return;
+    }
+    const tmp = this.currentBall;
+    this.currentBall = this.nextBall;
+    this.nextBall = tmp;
+    if (this.funFeatures.themeGimmick && this.themeId === 'cocktail') {
+      if (this.elapsedTime - this.lastSwapAt <= 2.2) {
+        this.rapidSwapCount++;
+      } else {
+        this.rapidSwapCount = 1;
+      }
+      this.lastSwapAt = this.elapsedTime;
+      if (this.rapidSwapCount >= 2 && !this.shakerCooldown) {
+        this.currentBall.shakerSplash = true;
+        this.shakerCooldown = true;
+        this.callbacks.onToast('🍸 셰이킹 스플래시 장전!');
+      }
+    }
+    this.syncBallGimmickState();
+    this.refreshHighlightedCells(true);
+    this.sfx.swap();
+    this.emitHudIfChanged(true);
+  }
+
+  public fuseItems(): void {
+    if (!this.canFuseItems()) return;
+    const a = this.items[0]!.type;
+    const b = this.items[1]!.type;
+    let fusionType: FusionType = 'cross_beam';
+    let label = '⚔️ 메가 십자 빔';
+    const pair = new Set([a, b]);
+    if (pair.has('bomb') && pair.has('laser')) {
+      fusionType = 'cross_beam';
+      label = '⚔️ 십자 메가 빔';
+    } else if (pair.has('rainbow') && pair.has('bomb')) {
+      fusionType = 'recipe_bomb';
+      label = '🌟 레시피 퓨전 폭탄';
+    } else if (pair.has('rainbow') && pair.has('laser')) {
+      fusionType = 'recipe_laser';
+      label = '🌈⚡ 레시피 관통 빔';
+    } else if (a === 'bomb') {
+      fusionType = 'recipe_bomb';
+      label = '💣💣 메가 폭탄';
+    } else if (a === 'rainbow') {
+      fusionType = 'recipe_laser';
+      label = '🌈🌈 프리즘 빔';
+    }
+
+    this.sfx.init();
+    this.isAiming = false;
+    this.items = [null, null];
+    this.currentBall!.fusionType = fusionType;
+    this.currentBall!.sugarCoated = false;
+    this.currentBall!.shakerSplash = false;
+    this.stats.fusionsUsed++;
+    // 퓨전 소비 시 게이지 25% 환급 + 퓨전 발동 보너스
+    this.gauge += this.getDifficulty().gaugeMax * 0.25;
+    this.addScore(500, LAUNCHER_X, this.launcherY - 40, '🧪 퓨전!', 1, 'bonus');
+    if (!this.isPlaying()) return;
+    this.refreshHighlightedCells(true);
+    this.sfx.itemEquip('laser');
+    this.sfx.speakIngredient('퓨전 합체!', true, true);
+    this.callbacks.onToast(`🧪 ${label} 합체 완료!`);
     this.emitHudIfChanged(true);
   }
 
   public useItemSlot(idx: 0 | 1): void {
     if (this.state !== 'playing' || this.paused || this.projectile) return;
     const item = this.items[idx];
-    if (!item || !this.currentBall || this.currentBall.itemType) return;
+    if (!item || !this.currentBall || this.currentBall.itemType || this.currentBall.fusionType) return;
     this.sfx.init();
     this.isAiming = false;
     this.items[idx] = null;
     this.currentBall.itemType = item.type;
+    this.currentBall.sugarCoated = false;
+    this.currentBall.shakerSplash = false;
     this.refreshHighlightedCells(true);
     this.sfx.itemEquip(item.type);
     this.sfx.speakIngredient(item.label, true, true);
@@ -580,18 +915,26 @@ export class ChefPopEngine {
   }
 
   public handlePointerDown(pos: Point): void {
-    if (this.state !== 'playing' || this.paused || this.projectile) return;
+    if (this.state !== 'playing' || this.paused || this.projectile || this.isDemo) return;
     this.sfx.init();
+
+    if (
+      this.canFuseItems() &&
+      Math.hypot(pos.x - this.layout.fusionSlotX, pos.y - this.layout.fusionSlotY) <= 28
+    ) {
+      this.fuseItems();
+      return;
+    }
 
     // 골프공 자동 배출기(아이템 그릇) 캡슐 + 하단 라벨 전체 영역을 넉넉히 인식
     const inDispenserBox =
-      pos.x >= ITEM_SLOT_0_X - 28 &&
-      pos.x <= ITEM_SLOT_1_X + 28 &&
+      pos.x >= this.layout.itemSlot0X - 28 &&
+      pos.x <= this.layout.itemSlot1X + 28 &&
       pos.y >= this.swapPreviewY - 30 &&
       pos.y <= this.swapPreviewY + 38;
     if (inDispenserBox) {
-      const dist0 = Math.abs(pos.x - ITEM_SLOT_0_X);
-      const dist1 = Math.abs(pos.x - ITEM_SLOT_1_X);
+      const dist0 = Math.abs(pos.x - this.layout.itemSlot0X);
+      const dist1 = Math.abs(pos.x - this.layout.itemSlot1X);
       const primary: 0 | 1 = dist0 <= dist1 ? 0 : 1;
       const secondary: 0 | 1 = primary === 0 ? 1 : 0;
       if (this.items[primary]) {
@@ -606,13 +949,7 @@ export class ChefPopEngine {
     // 오직 왼쪽 스왑(교체) 버튼 영역을 직접 탭했을 때만 교체 (발사대 터치 시 오스왑 원천 차단!)
     const distSwapPreview = Math.hypot(pos.x - SWAP_PREVIEW_X, pos.y - this.swapPreviewY);
     if (distSwapPreview < 32) {
-      if (this.currentBall && this.nextBall && !this.currentBall.itemType) {
-        const tmp = this.currentBall;
-        this.currentBall = this.nextBall;
-        this.nextBall = tmp;
-        this.refreshHighlightedCells(true);
-        this.sfx.swap();
-      }
+      this.performSwap();
       return;
     }
 
@@ -625,13 +962,14 @@ export class ChefPopEngine {
   }
 
   public handlePointerMove(pos: Point): void {
+    if (this.isDemo) return;
     if (this.isAiming) {
       this.updateAim(pos);
     }
   }
 
   public handlePointerHover(pos: Point): void {
-    if (this.state !== 'playing' || this.paused || this.projectile || this.isAiming) return;
+    if (this.state !== 'playing' || this.paused || this.projectile || this.isAiming || this.isDemo) return;
     if (pos.y >= this.launcherY - 26) {
       this.aimAngle = -Math.PI / 2;
       return;
@@ -640,12 +978,13 @@ export class ChefPopEngine {
   }
 
   public handlePointerLeave(): void {
-    if (!this.isAiming) {
+    if (!this.isAiming && !this.isDemo) {
       this.aimAngle = -Math.PI / 2;
     }
   }
 
   public handlePointerUp(): void {
+    if (this.isDemo) return;
     if (this.isAiming) {
       this.fireBubble();
     }
@@ -705,23 +1044,36 @@ export class ChefPopEngine {
     }
 
     this.isAiming = false;
+    this.shotRecipeCredits = 0;
+    this.crossBeamBombed = false;
+    this.shotDroppedCount = 0;
+    const speed = this.isLastOrderActive() ? PROJECTILE_SPEED * 1.25 : PROJECTILE_SPEED;
     const shotHintKeys = this.hintActive ? new Set(this.highlightedCells) : new Set<string>();
     this.projectile = {
       x: LAUNCHER_X,
       y: this.launcherY,
-      vx: Math.cos(this.aimAngle) * PROJECTILE_SPEED,
-      vy: Math.sin(this.aimAngle) * PROJECTILE_SPEED,
+      vx: Math.cos(this.aimAngle) * speed,
+      vy: Math.sin(this.aimAngle) * speed,
       color: this.currentBall.color,
       itemType: this.currentBall.itemType,
+      fusionType: this.currentBall.fusionType,
+      sugarCoated: this.currentBall.sugarCoated,
+      shakerSplash: this.currentBall.shakerSplash,
       trail: [],
       hintKeys: shotHintKeys,
+      bounces: 0,
+      hitCount: 0,
     };
     this.sfx.shoot();
     this.aimAngle = -Math.PI / 2;
 
     const activeCount = this.getDifficulty().activeIngredients;
     this.currentBall = this.nextBall;
-    this.nextBall = { color: pickActiveColor(this.grid, this.rng, activeCount), itemType: null };
+    this.nextBall = {
+      color: pickActiveColor(this.grid, this.streams.ballQueue, activeCount),
+      itemType: null,
+    };
+    this.syncBallGimmickState();
     this.refreshHighlightedCells(false);
   }
 
@@ -733,11 +1085,17 @@ export class ChefPopEngine {
     scoreScale = 1,
     category: keyof ScoreBreakdown = 'pop',
   ): void {
+    if (this.state !== 'playing') return;
     const feverMult = this.feverTimer > 0 ? 2 : 1;
     const diffMult = this.getDifficulty().scoreMultiplier;
-    const finalPts = Math.round(pts * feverMult * diffMult * scoreScale);
+    const lastOrderMult =
+      this.isLastOrderActive() && (category === 'pop' || category === 'combo') ? 1.5 : 1;
+    const finalPts = Math.round(pts * feverMult * diffMult * scoreScale * lastOrderMult);
     this.score += finalPts;
     this.scoreBreakdown[category] += finalPts;
+    if (this.isLastOrderActive()) {
+      this.stats.lastOrderScore += finalPts;
+    }
     this.popups.push({
       x,
       y,
@@ -751,13 +1109,8 @@ export class ChefPopEngine {
       this.callbacks.onToast(`👑 목표 ${this.targetScore.toLocaleString()}점 추월 완료!`);
     }
 
-    if (
-      this.stopOnTarget &&
-      this.targetScore > 0 &&
-      this.score >= this.targetScore &&
-      this.state === 'playing'
-    ) {
-      this.endGame('🎯 목표 점수 도달!');
+    if (this.stopOnTarget && this.targetScore > 0 && this.score >= this.targetScore) {
+      this.endGame('🎯 목표 점수 도달!', 'target_reached');
     }
   }
 
@@ -838,14 +1191,16 @@ export class ChefPopEngine {
     kind: FallingKind,
     countsForRecipe = false,
   ): void {
-    const targetX = POT_X + (Math.random() - 0.5) * (POT_WIDTH * 0.44);
+    // 대결 공정성을 위해 냄비 착지 위치·비행시간을 비결정적 Math.random()이 아닌 결정적 값으로 계산
+    const laneOffset = ((color % 5) - 2) * (POT_WIDTH * 0.09);
+    const targetX = POT_X + laneOffset;
     const targetY = this.potRimY + 4;
     const dist = Math.hypot(targetX - x, targetY - y);
-    const flightDuration =
-      Math.max(0.46, Math.min(0.86, 0.38 + dist / 920)) + Math.random() * 0.08;
+    const flightDuration = Math.max(0.46, Math.min(0.86, 0.38 + dist / 920));
 
     const vx = (targetX - x) / flightDuration;
     const vy = (targetY - y - 0.5 * POT_GRAVITY * flightDuration * flightDuration) / flightDuration;
+    const rotRand = this.streams.fx();
 
     this.fallingBalls.push({
       x,
@@ -855,8 +1210,8 @@ export class ChefPopEngine {
       color,
       kind,
       countsForRecipe,
-      rotation: (Math.random() - 0.5) * 0.4,
-      vRot: (Math.random() > 0.5 ? 1 : -1) * (3.5 + Math.random() * 3.5),
+      rotation: (rotRand - 0.5) * 0.4,
+      vRot: (rotRand > 0.5 ? 1 : -1) * (3.5 + this.streams.fx() * 3.5),
       elapsed: 0,
       flightDuration,
       splashed: false,
@@ -872,7 +1227,32 @@ export class ChefPopEngine {
     const cur = this.recipeProgress.get(colorId) ?? 0;
     if (cur >= req.count) return;
 
+    if (this.funFeatures.goldenOrder && !this.recipeOrderBroken) {
+      const reqs = this.currentRecipe.requirements;
+      if (reqs[this.recipeOrderIndex]?.colorId === colorId) {
+        this.recipeOrderIndex++;
+        while (
+          this.recipeOrderIndex < reqs.length &&
+          (this.recipeProgress.get(reqs[this.recipeOrderIndex].colorId) ?? 0) >=
+            reqs[this.recipeOrderIndex].count
+        ) {
+          this.recipeOrderIndex++;
+        }
+      } else {
+        this.recipeOrderBroken = true;
+      }
+    }
+
     this.recipeProgress.set(colorId, cur + 1);
+
+    if (this.funFeatures.goldenOrder) {
+      this.shotRecipeCredits++;
+      if (this.shotRecipeCredits === 2) {
+        this.stats.oneShotDishes++;
+        this.addScore(600, POT_X, this.potRimY - 46, '🔥 원샷 뚝딱!', 1, 'bonus');
+        if (!this.isPlaying()) return;
+      }
+    }
 
     const allDone = this.currentRecipe.requirements.every(
       (r) => (this.recipeProgress.get(r.colorId) ?? 0) >= r.count,
@@ -886,20 +1266,58 @@ export class ChefPopEngine {
       this.shakeTime = 0.14;
 
       const extra50Bonus = Math.round(completed.bonusScore * RECIPE_COMPLETE_BONUS_RATE);
-      const totalReward = completed.bonusScore + extra50Bonus;
+      const goldenBonus =
+        this.funFeatures.goldenOrder && !this.recipeOrderBroken && completed.requirements.length >= 2
+          ? Math.round(completed.bonusScore * 0.3)
+          : 0;
+      if (goldenBonus > 0) {
+        this.stats.perfectOrders++;
+      }
+      const wasVip = this.funFeatures.vipOrder && this.vipActive;
+      const vipMult = wasVip ? 2 : 1;
+      const totalReward = (completed.bonusScore + extra50Bonus + goldenBonus) * vipMult;
+      if (wasVip) {
+        this.stats.vipCompleted++;
+        this.vipActive = false;
+        this.vipTimeLeft = 0;
+        if (this.vipBonusTimeGranted < 9) {
+          this.timeLeft += 3;
+          this.vipBonusTimeGranted += 3;
+        }
+      }
       const feverMult = this.feverTimer > 0 ? 2 : 1;
       const displayedReward = Math.round(
         totalReward * feverMult * this.getDifficulty().scoreMultiplier,
       );
 
+      const labelParts: string[] = [`${completed.icon} ${completed.name} +50%`];
+      if (goldenBonus > 0) labelParts.push('✨황금순서');
+      if (wasVip) labelParts.push('👑VIP×2');
+
       this.addScore(
         totalReward,
         POT_X,
         this.potRimY - 28,
-        `${completed.icon} ${completed.name} +50%!`,
+        labelParts.join(' '),
         1,
         'recipe',
       );
+      if (!this.isPlaying()) return;
+
+      if (this.funFeatures.themeGimmick && this.themeId === 'banchan') {
+        if (this.ceilingY > 0) {
+          this.ceilingY = Math.max(0, this.ceilingY - 22);
+        }
+        this.addScore(
+          450,
+          CANVAS_WIDTH / 2,
+          Math.max(40, this.ceilingY + 34),
+          '🍲 강불 팔팔!',
+          1,
+          'bonus',
+        );
+        if (!this.isPlaying()) return;
+      }
 
       // 완성된 요리를 하단 트레이에 담아 화면 위로 서빙하며 떠오르게 연출
       this.servingTrays.push({
@@ -916,8 +1334,9 @@ export class ChefPopEngine {
 
       this.sfx.recipeComplete();
       this.sfx.speakIngredient(`짜잔! ${completed.name} 완성!`, true, true);
+      const vipTimeNote = wasVip ? ' · ⏱️ +3초!' : '';
       this.callbacks.onToast(
-        `${completed.icon} ${completed.name} 완성! +50% 보너스 (+${displayedReward.toLocaleString()}점)`,
+        `${completed.icon} ${completed.name} 완성! (+${displayedReward.toLocaleString()}점${vipTimeNote})`,
       );
 
       this.spawnPotSplash(POT_X, this.potRimY - 4, '#ffd700', 22);
@@ -937,10 +1356,18 @@ export class ChefPopEngine {
         this.difficultyId,
         this.stats.recipesCompleted,
         completed.id,
-        this.rng,
+        this.streams.recipes,
         this.getPresentColors(),
       );
       this.recipeProgress = new Map();
+      this.recipeOrderIndex = 0;
+      this.recipeOrderBroken = false;
+
+      if (this.funFeatures.vipOrder && this.stats.recipesCompleted % 3 === 0) {
+        this.vipActive = true;
+        this.vipTimeLeft = 15;
+        this.callbacks.onToast('👑 VIP 급행 주문! 15초 내 완성 시 보상 2배 + 3초!');
+      }
     }
 
     this.refreshRecipeNeededColors();
@@ -1001,7 +1428,7 @@ export class ChefPopEngine {
         const dishDrops = poppedCount >= 5 ? 2 : 1;
         for (let i = 0; i < dishDrops; i++) {
           this.spawnFallingToPot(
-            cx + (i === 0 ? 0 : (Math.random() - 0.5) * 26),
+            cx + (i === 0 ? 0 : (this.streams.fx() - 0.5) * 26),
             cy,
             dishColor,
             'dish',
@@ -1030,7 +1457,7 @@ export class ChefPopEngine {
         break;
       }
       this.gauge -= gaugeMax;
-      const gained = ITEM_TYPES[Math.floor(this.rng() * ITEM_TYPES.length)];
+      const gained = ITEM_TYPES[Math.floor(this.streams.items() * ITEM_TYPES.length)];
       this.items[emptyIdx] = gained;
       this.sfx.itemGain(gained.type);
       this.callbacks.onToast(`🎁 ${gained.icon} ${gained.label} 충전 완료! 하단 슬롯 클릭`);
@@ -1048,6 +1475,7 @@ export class ChefPopEngine {
     const visited = findConnectedToCeiling(this.grid);
 
     let dropCount = 0;
+    let hourglassHitCount = 0;
     let sumX = 0;
     let sumY = 0;
     let lastDroppedColor = 0;
@@ -1062,6 +1490,9 @@ export class ChefPopEngine {
           dropCreditedColors.add(cell.color);
           this.spawnParticles(x, y, 'rgba(255,255,255,0.9)', 4);
           this.spawnFallingToPot(x, y, cell.color, 'ingredient', shouldCredit);
+          if (cell.special === 'hourglass') {
+            hourglassHitCount++;
+          }
           lastDroppedColor = cell.color;
           this.grid[r][c] = null;
           dropCount++;
@@ -1070,6 +1501,8 @@ export class ChefPopEngine {
         }
       }
     }
+
+    this.shotDroppedCount = dropCount;
 
     if (dropCount > 0) {
       this.stats.dropped += dropCount;
@@ -1082,11 +1515,55 @@ export class ChefPopEngine {
       const icon = this.getTheme().vesselIcon;
       const dropLabel = scoreScale < 1 ? `${icon} 낙하 ${dropCount}개(60%)` : `${icon} 낙하 ${dropCount}개!`;
       this.addScore(dropCount * 250, sumX / dropCount, sumY / dropCount, dropLabel, scoreScale, 'drop');
+      if (!this.isPlaying()) return;
+      if (this.funFeatures.bankShot && dropCount >= 8) {
+        this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
+      }
+      if (hourglassHitCount > 0 && this.funFeatures.hourglass) {
+        this.stats.hourglassDrops += hourglassHitCount;
+        let addedSec = 0;
+        for (let i = 0; i < hourglassHitCount; i++) {
+          if (this.hourglassBonusTimeGranted < 6) {
+            this.timeLeft += 3;
+            this.hourglassBonusTimeGranted += 3;
+            addedSec += 3;
+          }
+        }
+        this.addScore(
+          hourglassHitCount * 400,
+          sumX / dropCount,
+          Math.max(40, sumY / dropCount - 28),
+          addedSec > 0 ? `⏱️ +${addedSec}초!` : '⏱️ 모래시계!',
+          1,
+          'bonus',
+        );
+        if (!this.isPlaying()) return;
+        this.callbacks.onToast(
+          addedSec > 0
+            ? `⏱️ 모래시계 낙하! +${addedSec}초 연장!`
+            : `⏱️ 모래시계 낙하 보너스!`,
+        );
+      }
       if (dropCount >= MASS_DROP_BONUS_THRESHOLD) {
         this.timeLeft += MASS_DROP_TIME_BONUS_SEC;
         this.callbacks.onToast(`⏳ 대량 투입! +${MASS_DROP_TIME_BONUS_SEC}초 보너스!`);
       }
     }
+  }
+
+  private checkDeadlineExceeded(): boolean {
+    for (let rr = 0; rr < this.grid.length; rr++) {
+      for (let cc = 0; cc < this.grid[rr].length; cc++) {
+        if (this.grid[rr][cc]) {
+          const pos = gridToPixel(rr, cc, this.ceilingY);
+          if (pos.y + BUBBLE_RADIUS >= this.deadlineY) {
+            this.endGame('데드라인 도달!', 'deadline');
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   private checkAllClear(): void {
@@ -1100,10 +1577,41 @@ export class ChefPopEngine {
     if (!anyLeft) {
       this.sfx.allClear();
       this.addScore(3000, CANVAS_WIDTH / 2, this.canvasHeight / 2, '✨ ALL CLEAR!', 1, 'bonus');
+      if (!this.isPlaying()) return;
       this.ceilingY = 0;
       const diff = this.getDifficulty();
       this.fillRowsClustered(ALL_CLEAR_RESPAWN_ROWS, diff.clusterRate);
+
+      // 리스폰 보드에 현재 진행 중인 레시피의 미달 재료가 누락되지 않도록 보장
+      if (this.currentRecipe) {
+        const present = this.getPresentColors();
+        const bottomRow = Math.max(0, this.grid.length - 1);
+        const bottomCols = colsInRow(bottomRow);
+        for (const req of this.currentRecipe.requirements) {
+          const done = (this.recipeProgress.get(req.colorId) ?? 0) >= req.count;
+          if (!done && !present.has(req.colorId)) {
+            const colIdx = Math.floor(this.streams.board() * bottomCols);
+            this.grid[bottomRow][colIdx] = { color: req.colorId };
+            present.add(req.colorId);
+          }
+        }
+      }
+      this.seedHourglassBubbles();
     }
+  }
+
+  private hasNearDeadlineThreat(): boolean {
+    for (let rr = 0; rr < this.grid.length; rr++) {
+      for (let cc = 0; cc < this.grid[rr].length; cc++) {
+        if (this.grid[rr][cc]) {
+          const pos = gridToPixel(rr, cc, this.ceilingY);
+          if (pos.y + BUBBLE_RADIUS >= this.deadlineY - 65) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   private handleLanding(
@@ -1112,10 +1620,15 @@ export class ChefPopEngine {
     color: number,
     itemType: ItemType | null,
     hintKeys: ReadonlySet<string>,
+    bounces = 0,
+    fusionType: FusionType | null = null,
+    sugarCoated = false,
+    shakerSplash = false,
   ): void {
+    const hadClutchThreat = this.funFeatures.bankShot && this.hasNearDeadlineThreat();
     const cellPos = findBestSnapCell(this.grid, px, py, this.ceilingY);
     if (!cellPos) {
-      this.endGame('GAME OVER');
+      this.endGame('GAME OVER', 'game_over');
       return;
     }
 
@@ -1126,33 +1639,53 @@ export class ChefPopEngine {
 
     const diff = this.getDifficulty();
     let poppedAnything = false;
+    let poppedCountInShot = 0;
     let hitBlinkingHint = false;
+    const isBankPop = this.funFeatures.bankShot && bounces >= 1;
+    const bankMult = isBankPop ? 1.5 : 1;
 
-    if (itemType === 'bomb') {
+    if (fusionType === 'recipe_bomb' || itemType === 'bomb') {
+      const isRecipeBomb = fusionType === 'recipe_bomb';
+      const radius = isRecipeBomb ? BUBBLE_RADIUS * 2.85 : BUBBLE_RADIUS * 2.65;
       const toDestroy: CellCoord[] = [];
       for (let rr = 0; rr < this.grid.length; rr++) {
         for (let cc = 0; cc < this.grid[rr].length; cc++) {
           if (!this.grid[rr][cc]) continue;
           const p = gridToPixel(rr, cc, this.ceilingY);
-          if (Math.hypot(p.x - x, p.y - y) <= BUBBLE_RADIUS * 2.65) {
+          if (Math.hypot(p.x - x, p.y - y) <= radius) {
             toDestroy.push([rr, cc]);
           }
         }
       }
       hitBlinkingHint = toDestroy.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
-      const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+      const scoreScale = (hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1) * (isRecipeBomb ? 1.85 : 1);
       this.popCells(toDestroy, true, true);
-      this.spawnShockwave(x, y, 128, '#ff3b5c', 0.46, 6);
+      poppedCountInShot = toDestroy.length;
+      if (isRecipeBomb && this.currentRecipe) {
+        let credited = 0;
+        for (const req of this.currentRecipe.requirements) {
+          if (credited >= 2) break;
+          if ((this.recipeProgress.get(req.colorId) ?? 0) < req.count) {
+            this.spawnFallingToPot(x, y, req.colorId, 'dish', true);
+            credited++;
+          }
+        }
+      }
+      this.spawnShockwave(x, y, isRecipeBomb ? 148 : 128, isRecipeBomb ? '#ffd43b' : '#ff3b5c', 0.46, 6);
       this.spawnShockwave(x, y, 88, '#ffd43b', 0.32, 4);
       this.sfx.bomb();
       this.shakeTime = 0.26;
+      if (this.funFeatures.bankShot) {
+        this.hitStopTimer = 0.05;
+      }
       this.addScore(
         toDestroy.length * 120,
         x,
         y,
-        hitBlinkingHint ? '💣💡60%' : '💣 BOOM!',
+        isRecipeBomb ? '🌟 퓨전폭탄!' : hitBlinkingHint ? '💣💡60%' : '💣 BOOM!',
         scoreScale,
       );
+      if (!this.isPlaying()) return;
       poppedAnything = true;
     } else if (itemType === 'rainbow') {
       let bestCluster: CellCoord[] = [[r, c]];
@@ -1164,17 +1697,23 @@ export class ChefPopEngine {
       }
       if (bestCluster.length >= 2) {
         hitBlinkingHint = bestCluster.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
-        const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+        const scoreScale = (hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1) * bankMult;
         this.popCells(bestCluster, false, true);
+        poppedCountInShot = bestCluster.length;
         this.sfx.pop(this.combo + 1);
         this.shakeTime = 0.08;
+        if (isBankPop) {
+          this.stats.bankShots++;
+          this.hitStopTimer = 0.045;
+        }
         this.addScore(
           bestCluster.length * 100,
           x,
           y,
-          hitBlinkingHint ? '🌈💡60%' : '🌈',
+          isBankPop ? '🌈🎯뱅크×1.5' : hitBlinkingHint ? '🌈💡60%' : '🌈',
           scoreScale,
         );
+        if (!this.isPlaying()) return;
         poppedAnything = true;
       } else {
         // 인접한 동일 색이 없어도 무지개 탄 자체 + 주변 1칸은 무조건 터뜨려 불발 방지
@@ -1185,25 +1724,60 @@ export class ChefPopEngine {
           }
         }
         this.popCells(splashCells, false, true);
+        poppedCountInShot = splashCells.length;
         this.sfx.pop(this.combo + 1);
         this.shakeTime = 0.08;
         this.addScore(splashCells.length * 100, x, y, '🌈', 1);
+        if (!this.isPlaying()) return;
         poppedAnything = true;
       }
     } else {
+      const minMatch = sugarCoated ? 2 : 3;
       const cluster = getSameColorCluster(this.grid, r, c, color);
-      if (cluster.length >= 3) {
-        hitBlinkingHint = cluster.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
-        const scoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
-        this.popCells(cluster, false, true);
+      if (cluster.length >= minMatch) {
+        let finalCells = cluster;
+        if (shakerSplash) {
+          const seen = new Set(cluster.map(([cr, cc]) => `${cr},${cc}`));
+          const expanded: CellCoord[] = [...cluster];
+          for (const [cr, cc] of cluster) {
+            for (const [nr, nc] of getNeighbors(cr, cc)) {
+              const nk = `${nr},${nc}`;
+              if (!seen.has(nk) && this.grid[nr]?.[nc]) {
+                seen.add(nk);
+                expanded.push([nr, nc]);
+              }
+            }
+          }
+          finalCells = expanded;
+        }
+        hitBlinkingHint = finalCells.some(([rr, cc]) => hintKeys.has(`${rr},${cc}`));
+        const splashMult = shakerSplash ? 1.2 : 1;
+        const scoreScale = (hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1) * bankMult * splashMult;
+        this.popCells(finalCells, false, true);
+        poppedCountInShot = finalCells.length;
         this.sfx.pop(this.combo + 1);
         this.shakeTime = 0.06;
-        this.addScore(cluster.length * 100, x, y, hitBlinkingHint ? '💡60%' : '', scoreScale);
+        if (isBankPop) {
+          this.stats.bankShots++;
+          this.hitStopTimer = 0.045;
+        }
+        const popLabel = isBankPop
+          ? '🎯뱅크×1.5'
+          : shakerSplash
+            ? '🍸스플래시!'
+            : sugarCoated
+              ? '🍡설탕코팅!'
+              : hitBlinkingHint
+                ? '💡60%'
+                : '';
+        this.addScore(finalCells.length * 100, x, y, popLabel, scoreScale);
+        if (!this.isPlaying()) return;
         poppedAnything = true;
       }
     }
 
     const shotScoreScale = hitBlinkingHint ? HINT_SCORE_MULTIPLIER : 1;
+    this.shakerCooldown = false;
 
     if (poppedAnything) {
       this.combo++;
@@ -1212,13 +1786,27 @@ export class ChefPopEngine {
       }
       if (this.combo >= 2) {
         this.addScore(this.combo * 50, x, y - 22, `${this.combo}콤보`, shotScoreScale, 'combo');
+        if (!this.isPlaying()) return;
       }
-      if (this.combo === FEVER_COMBO_TRIGGER && this.feverTimer <= 0) {
+      if (
+        this.combo >= FEVER_COMBO_TRIGGER &&
+        this.combo % FEVER_COMBO_TRIGGER === 0 &&
+        this.feverTimer <= 0
+      ) {
         this.feverTimer = FEVER_DURATION_SEC;
+        this.stats.feverCount++;
         this.callbacks.onToast('🔥 피버 타임! 8초간 점수 2배!');
         this.sfx.fever();
       }
       this.dropFloatingBubbles(shotScoreScale);
+      if (!this.isPlaying()) return;
+      if (hadClutchThreat && poppedCountInShot + this.shotDroppedCount >= 5) {
+        this.stats.clutchSaves++;
+        this.hitStopTimer = 0.05;
+        this.addScore(500, x, Math.max(40, y - 34), '🛡️ 기사회생!', 1, 'bonus');
+        if (!this.isPlaying()) return;
+        this.callbacks.onToast('🛡️ 데드라인 직전 기사회생! +500점');
+      }
       this.clearHintAfterScore();
     } else {
       this.combo = 0;
@@ -1229,24 +1817,18 @@ export class ChefPopEngine {
       }
     }
 
+    this.syncBallGimmickState();
     this.shotCount++;
     if (this.shotCount % diff.shotsPerCeilingDrop === 0) {
       this.ceilingY += diff.ceilingDropStep;
     }
 
-    for (let rr = 0; rr < this.grid.length; rr++) {
-      for (let cc = 0; cc < this.grid[rr].length; cc++) {
-        if (this.grid[rr][cc]) {
-          const pos = gridToPixel(rr, cc, this.ceilingY);
-          if (pos.y + BUBBLE_RADIUS >= this.deadlineY) {
-            this.endGame('데드라인 도달!');
-            return;
-          }
-        }
-      }
+    if (this.checkDeadlineExceeded()) {
+      return;
     }
 
     this.checkAllClear();
+    if (!this.isPlaying()) return;
     this.refreshHighlightedCells(true);
     this.emitHudIfChanged();
   }
@@ -1292,12 +1874,81 @@ export class ChefPopEngine {
 
     if (this.state !== 'playing' || this.paused) return;
 
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+      return;
+    }
+
     this.playedElapsedSec += dt;
+    while (this.nextSplitSec <= GAME_DURATION_SEC && this.playedElapsedSec >= this.nextSplitSec) {
+      this.scoreSplits.push(this.score);
+      this.nextSplitSec += 15;
+    }
+
     this.timeLeft -= dt;
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
-      this.endGame('TIME UP!');
+      this.endGame('TIME UP!', 'time_up');
       return;
+    }
+
+    if (this.funFeatures.lastOrder && this.timeLeft <= 15 && !this.warnedLastOrder) {
+      this.warnedLastOrder = true;
+      this.urgentPulse = 1.0;
+      this.callbacks.onToast('🔔 라스트 오더 15초! 탄속 1.25× · 점수 1.5×!');
+    }
+
+    if (this.vipActive) {
+      this.vipTimeLeft -= dt;
+      if (this.vipTimeLeft <= 0) {
+        this.vipActive = false;
+        this.vipTimeLeft = 0;
+        this.callbacks.onToast('⏰ VIP 제한시간 종료 — 일반 주문으로 이어집니다.');
+      }
+    }
+
+    if (this.isDemo && !this.projectile) {
+      this.demoTimer -= dt;
+      if (this.demoTimer <= 0) {
+        if (this.demoPendingAngle !== null) {
+          this.aimAngle = this.demoPendingAngle;
+          this.isAiming = true;
+          this.demoPendingAngle = null;
+          this.fireBubble();
+          this.demoTimer = 0.22;
+        } else {
+          const decision = chooseDemoAction({
+            grid: this.grid,
+            ceilingY: this.ceilingY,
+            canvasHeight: this.canvasHeight,
+            currentBall: this.currentBall,
+            nextBall: this.nextBall,
+            items: this.items,
+            funFeatures: this.funFeatures,
+            themeId: this.themeId,
+            recipeNeededColors: this.recipeNeededColors,
+            goldenNextColorId: this.getGoldenNextColorId(),
+            canFuseItems: this.canFuseItems(),
+            canSwap: !this.shakerCooldown,
+          });
+          if (decision.type === 'fuse') {
+            this.fuseItems();
+            this.demoTimer = 0.22;
+          } else if (decision.type === 'useItem') {
+            this.useItemSlot(decision.slot);
+            this.demoTimer = 0.22;
+          } else if (decision.type === 'swap') {
+            this.performSwap();
+            this.demoTimer = 0.22;
+          } else {
+            this.aimAngle = decision.angle;
+            this.isAiming = true;
+            this.demoPendingAngle = decision.angle;
+            this.demoTimer = 0.28;
+          }
+        }
+      }
     }
 
     const diff = this.getDifficulty();
@@ -1371,16 +2022,23 @@ export class ChefPopEngine {
         if (proj.x <= BUBBLE_RADIUS) {
           proj.x = BUBBLE_RADIUS;
           proj.vx = Math.abs(proj.vx);
+          proj.bounces++;
           this.spawnParticles(proj.x, proj.y, '#74c0fc', 6);
           this.sfx.bounce();
         } else if (proj.x >= CANVAS_WIDTH - BUBBLE_RADIUS) {
           proj.x = CANVAS_WIDTH - BUBBLE_RADIUS;
           proj.vx = -Math.abs(proj.vx);
+          proj.bounces++;
           this.spawnParticles(proj.x, proj.y, '#74c0fc', 6);
           this.sfx.bounce();
         }
 
-        if (proj.itemType === 'laser') {
+        const isPiercing =
+          proj.itemType === 'laser' ||
+          proj.fusionType === 'cross_beam' ||
+          proj.fusionType === 'recipe_laser';
+
+        if (isPiercing) {
           let laserHitAny = false;
           for (let r = 0; r < this.grid.length; r++) {
             for (let c = 0; c < this.grid[r].length; c++) {
@@ -1389,14 +2047,54 @@ export class ChefPopEngine {
               if (Math.hypot(proj.x - p.x, proj.y - p.y) < BUBBLE_RADIUS * 1.8) {
                 const hitColor = this.grid[r][c]!.color;
                 const isHintCell = proj.hintKeys.has(`${r},${c}`);
-                const scale = isHintCell ? HINT_SCORE_MULTIPLIER : 1;
-                this.popCells([[r, c]], false, false, 0.5);
-                this.spawnFallingToPot(p.x, p.y, hitColor, 'dish', true);
-                const laserName = this.getColorDef(hitColor).name;
-                if (laserName) {
-                  this.sfx.speakIngredient(laserName, true);
+                const isFusionLaser =
+                  proj.fusionType === 'cross_beam' || proj.fusionType === 'recipe_laser';
+                const scale =
+                  (isHintCell ? HINT_SCORE_MULTIPLIER : 1) * (isFusionLaser ? 1.85 : 1);
+
+                // 십자 메가 빔은 첫 충돌 시 주변 2.3R 원형 폭발 동시 발동
+                if (proj.fusionType === 'cross_beam' && !this.crossBeamBombed) {
+                  this.crossBeamBombed = true;
+                  const blastCells: CellCoord[] = [];
+                  for (let br = 0; br < this.grid.length; br++) {
+                    for (let bc = 0; bc < this.grid[br].length; bc++) {
+                      if (!this.grid[br][bc]) continue;
+                      const bp = gridToPixel(br, bc, this.ceilingY);
+                      if (Math.hypot(bp.x - p.x, bp.y - p.y) <= BUBBLE_RADIUS * 2.3) {
+                        blastCells.push([br, bc]);
+                      }
+                    }
+                  }
+                  if (blastCells.length > 0) {
+                    this.popCells(blastCells, true, true, 0.4);
+                    this.spawnShockwave(p.x, p.y, 120, '#e599f7', 0.42, 5);
+                    this.sfx.bomb();
+                    proj.hitCount += blastCells.length;
+                    this.addScore(blastCells.length * 140, p.x, p.y, '⚔️십자빔!', 1.8, 'pop');
+                    if (!this.isPlaying()) return;
+                  }
+                } else {
+                  this.popCells([[r, c]], false, false, 0.5);
+                  this.spawnFallingToPot(p.x, p.y, hitColor, 'dish', true);
+                  const laserName = this.getColorDef(hitColor).name;
+                  if (laserName) {
+                    this.sfx.speakIngredient(laserName, true);
+                  }
+                  proj.hitCount++;
+                  this.addScore(
+                    150,
+                    p.x,
+                    p.y,
+                    proj.fusionType === 'recipe_laser'
+                      ? '🌈⚡'
+                      : isHintCell
+                        ? '⚡💡60%'
+                        : '⚡',
+                    scale,
+                    'pop',
+                  );
+                  if (!this.isPlaying()) return;
                 }
-                this.addScore(150, p.x, p.y, isHintCell ? '⚡💡60%' : '⚡', scale, 'pop');
                 this.sfx.laser();
                 laserHitAny = true;
               }
@@ -1406,18 +2104,42 @@ export class ChefPopEngine {
             this.clearHintAfterScore();
           }
           if (proj.y <= this.ceilingY + BUBBLE_RADIUS) {
-            this.combo++;
-            if (this.combo > this.stats.maxCombo) {
-              this.stats.maxCombo = this.combo;
+            this.shakerCooldown = false;
+            if (proj.hitCount > 0) {
+              this.combo++;
+              if (this.combo > this.stats.maxCombo) {
+                this.stats.maxCombo = this.combo;
+              }
+              if (
+                this.combo >= FEVER_COMBO_TRIGGER &&
+                this.combo % FEVER_COMBO_TRIGGER === 0 &&
+                this.feverTimer <= 0
+              ) {
+                this.feverTimer = FEVER_DURATION_SEC;
+                this.stats.feverCount++;
+                this.callbacks.onToast('🔥 피버 타임! 8초간 점수 2배!');
+                this.sfx.fever();
+              }
+              this.dropFloatingBubbles();
+              if (!this.isPlaying()) return;
+            } else {
+              this.combo = 0;
+              this.missStreak++;
+              if (!this.hintActive && diff.allowHint && this.missStreak >= diff.hintMissTrigger) {
+                this.activateHint();
+              }
             }
-            if (this.combo === FEVER_COMBO_TRIGGER && this.feverTimer <= 0) {
-              this.feverTimer = FEVER_DURATION_SEC;
-              this.callbacks.onToast('🔥 피버 타임! 8초간 점수 2배!');
-              this.sfx.fever();
+            this.syncBallGimmickState();
+            this.shotCount++;
+            if (this.shotCount % diff.shotsPerCeilingDrop === 0) {
+              this.ceilingY += diff.ceilingDropStep;
             }
-            this.dropFloatingBubbles();
-            this.checkAllClear();
             this.projectile = null;
+            if (this.checkDeadlineExceeded()) {
+              return;
+            }
+            this.checkAllClear();
+            if (!this.isPlaying()) return;
             this.refreshHighlightedCells(true);
             this.emitHudIfChanged();
             break;
@@ -1427,7 +2149,18 @@ export class ChefPopEngine {
 
         if (proj.y <= this.ceilingY + BUBBLE_RADIUS) {
           this.projectile = null;
-          this.handleLanding(proj.x, proj.y, proj.color, proj.itemType, proj.hintKeys);
+          this.handleLanding(
+            proj.x,
+            proj.y,
+            proj.color,
+            proj.itemType,
+            proj.hintKeys,
+            proj.bounces,
+            proj.fusionType ?? null,
+            Boolean(proj.sugarCoated),
+            Boolean(proj.shakerSplash),
+          );
+          if (!this.isPlaying()) return;
           break;
         }
 
@@ -1446,7 +2179,18 @@ export class ChefPopEngine {
 
         if (hit) {
           this.projectile = null;
-          this.handleLanding(proj.x, proj.y, proj.color, proj.itemType, proj.hintKeys);
+          this.handleLanding(
+            proj.x,
+            proj.y,
+            proj.color,
+            proj.itemType,
+            proj.hintKeys,
+            proj.bounces,
+            proj.fusionType ?? null,
+            Boolean(proj.sugarCoated),
+            Boolean(proj.shakerSplash),
+          );
+          if (!this.isPlaying()) return;
           break;
         }
       }
@@ -1474,6 +2218,7 @@ export class ChefPopEngine {
           this.spawnSteamPuff(b.x + (Math.random() - 0.5) * 18, true);
           if (b.countsForRecipe) {
             this.applyRecipeIngredient(b.color);
+            if (!this.isPlaying()) return;
           }
         }
       } else {
@@ -1561,6 +2306,11 @@ export class ChefPopEngine {
       timeLeft: this.timeLeft,
       urgentPulse: this.urgentPulse,
       isPlaying: this.state === 'playing',
+      isLastOrder: this.isLastOrderActive(),
+      canFuseItems: this.canFuseItems(),
+      isDemo: this.isDemo,
+      sugarCoatedActive: Boolean(this.currentBall?.sugarCoated),
+      shakerSplashActive: Boolean(this.currentBall?.shakerSplash),
     };
     drawGame(ctx, scene);
   }

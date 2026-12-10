@@ -29,6 +29,12 @@ import {
   toggleFullscreen,
 } from './game/fullscreen';
 import {
+  countActiveFunFeatures,
+  createAllFunFeatures,
+  loadSavedFunFeatures,
+  saveFunFeatures,
+} from './game/funFeatures';
+import {
   isKakaoTalkInApp,
   openInExternalBrowser,
 } from './game/inAppBrowser';
@@ -43,6 +49,7 @@ import type {
   BattleTeam,
   DifficultyId,
   EndSummary,
+  FunFeatureId,
   GameConfig,
   HudSnapshot,
   PlayMode,
@@ -60,6 +67,7 @@ import {
   saveNicknameLocally,
   startBattleAttempt,
   submitGameRecord,
+  syncAuthPlayerId,
   syncPlayerNickname,
   type BattleRoomScoreboard,
   type LeaderboardEntry,
@@ -70,33 +78,56 @@ import { fetchLatestAppVersion, reloadWithVersionBust } from './lib/versionCheck
 export function App() {
   const [initialInvite] = useState(() => parseInviteFromUrl());
   const [isInvited, setIsInvited] = useState(initialInvite.isInvited);
-  const [config, setConfig] = useState<GameConfig>(initialInvite.config);
+  const [config, setConfig] = useState<GameConfig>(() => ({
+    ...initialInvite.config,
+    funFeatures:
+      initialInvite.isInvited && countActiveFunFeatures(initialInvite.config.funFeatures) > 0
+        ? initialInvite.config.funFeatures
+        : loadSavedFunFeatures(),
+  }));
   const [cardModal, setCardModal] = useState<KakaoCardData | null>(null);
   const [cardAllowSwitch, setCardAllowSwitch] = useState(false);
   const [rulesModalTab, setRulesModalTab] = useState<RulesCardTab | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const userExitedFsRef = useRef(false);
+  const programmaticFsExitRef = useRef(false);
+  const wasFsRef = useRef(isFullscreen());
+  const isLaunchingRef = useRef(false);
+  const nicknameDirtyRef = useRef(false);
+  const nicknameSavedTimerRef = useRef<number | null>(null);
 
   const [playerProfile, setPlayerProfile] = useState(() => getOrCreatePlayerProfile());
+  const playerProfileRef = useRef(playerProfile);
+  playerProfileRef.current = playerProfile;
   const [nicknameInput, setNicknameInput] = useState(() => playerProfile.nickname);
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [nicknameSaved, setNicknameSaved] = useState(false);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
 
-  // 앱 시작 시 서버에 등록된 내 실제 닉네임과 로컬 닉네임 불일치 자동 동기화
+  // 앱 시작 시 익명 인증 UID 및 서버 닉네임 동기화 (사용자 입력 중일 때는 덮어쓰지 않음)
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
-    void fetchPlayerNickname(playerProfile.id).then((serverName) => {
-      if (cancelled || !serverName || serverName === playerProfile.nickname) return;
-      const synced = saveNicknameLocally(serverName);
-      setPlayerProfile((prev) => ({ ...prev, nickname: synced }));
-      setNicknameInput(synced);
+    void syncAuthPlayerId().then(async (authUid) => {
+      if (cancelled) return;
+      const targetId = authUid || playerProfileRef.current.id;
+      if (authUid && authUid !== playerProfileRef.current.id) {
+        setPlayerProfile((prev) => ({ ...prev, id: authUid }));
+      }
+      const serverName = await fetchPlayerNickname(targetId);
+      if (cancelled || !serverName) return;
+      if (serverName !== playerProfileRef.current.nickname) {
+        const synced = saveNicknameLocally(serverName);
+        setPlayerProfile((prev) => ({ ...prev, nickname: synced }));
+        if (!nicknameDirtyRef.current) {
+          setNicknameInput(synced);
+        }
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [playerProfile.id]);
+  }, []);
 
   const [roomScoreboard, setRoomScoreboard] = useState<BattleRoomScoreboard | null>(null);
   const [battleError, setBattleError] = useState<string | null>(null);
@@ -150,7 +181,15 @@ export function App() {
   // 카톡 인앱에서도 즉시 플레이 가능하도록 자동 강제 탈출은 하지 않고, 로비 배너로 선택 전환 제공
 
   useEffect(() => {
-    const syncFs = () => setFullscreenActive(isFullscreen());
+    const syncFs = () => {
+      const nowFs = isFullscreen();
+      if (wasFsRef.current && !nowFs && !programmaticFsExitRef.current) {
+        userExitedFsRef.current = true;
+      }
+      programmaticFsExitRef.current = false;
+      wasFsRef.current = nowFs;
+      setFullscreenActive(nowFs);
+    };
     document.addEventListener('fullscreenchange', syncFs);
     document.addEventListener('webkitfullscreenchange', syncFs);
     return () => {
@@ -159,31 +198,19 @@ export function App() {
     };
   }, []);
 
-  // 접속 시 전체화면 진입 시도 (브라우저 정책상 자동 호출이 차단되면 첫 클릭/터치 시 즉시 전환)
+  // 첫 사용자 제스처 시 1회만 전체화면 진입 시도 (차단된 웹뷰에서 매 터치 재요청 방지)
   useEffect(() => {
     if (!fullscreenSupported) return;
-    if (!userExitedFsRef.current && !isFullscreen()) {
-      void enterFullscreen();
-    }
-
-    const tryAutoFullscreen = () => {
-      if (userExitedFsRef.current || isFullscreen()) {
-        window.removeEventListener('pointerdown', tryAutoFullscreen);
-        window.removeEventListener('keydown', tryAutoFullscreen);
-        return;
+    const tryAutoFullscreenOnce = () => {
+      if (!userExitedFsRef.current && !isFullscreen()) {
+        void enterFullscreen();
       }
-      void enterFullscreen().then((ok) => {
-        if (ok) {
-          window.removeEventListener('pointerdown', tryAutoFullscreen);
-          window.removeEventListener('keydown', tryAutoFullscreen);
-        }
-      });
     };
-    window.addEventListener('pointerdown', tryAutoFullscreen, { passive: true });
-    window.addEventListener('keydown', tryAutoFullscreen, { passive: true });
+    window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
+    window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });
     return () => {
-      window.removeEventListener('pointerdown', tryAutoFullscreen);
-      window.removeEventListener('keydown', tryAutoFullscreen);
+      window.removeEventListener('pointerdown', tryAutoFullscreenOnce);
+      window.removeEventListener('keydown', tryAutoFullscreenOnce);
     };
   }, [fullscreenSupported]);
 
@@ -214,9 +241,11 @@ export function App() {
   const [audioPrefs, setAudioPrefs] = useState(() => engine.getAudioPrefs());
   const hudStateRef = useRef(hud.state);
   const pendingUpdateVerRef = useRef<string | null>(null);
+  const uiModalBusyRef = useRef(false);
   hudStateRef.current = hud.state;
+  uiModalBusyRef.current = Boolean(cardModal || rulesModalTab || leaderboardOpen);
 
-  // 폰/PC 캐시 불일치 방지: 진입·복귀·주기적 버전 확인 후 대기 화면에서 자동 업데이트
+  // 폰/PC 캐시 불일치 방지: 진입·복귀·주기적 버전 확인 후 유휴 로비에서만 자동 업데이트
   useEffect(() => {
     let checking = false;
     const checkVersion = async () => {
@@ -225,11 +254,13 @@ export function App() {
       try {
         const latest = await fetchLatestAppVersion();
         if (!latest) return;
-        if (hudStateRef.current === 'idle') {
+        const isTyping =
+          typeof document !== 'undefined' && document.activeElement?.tagName === 'INPUT';
+        if (hudStateRef.current === 'idle' && !uiModalBusyRef.current && !isTyping) {
           reloadWithVersionBust(latest);
         } else if (pendingUpdateVerRef.current !== latest) {
           pendingUpdateVerRef.current = latest;
-          showToast(`🔄 새 버전(${latest})이 있습니다. 종료 후 자동 업데이트됩니다.`);
+          showToast(`🔄 새 버전(${latest})이 있습니다. 대기 화면 복귀 시 자동 업데이트됩니다.`);
         }
       } finally {
         checking = false;
@@ -259,10 +290,19 @@ export function App() {
   }, [showToast]);
 
   useEffect(() => {
-    if (hud.state === 'idle' && pendingUpdateVerRef.current) {
+    const isTyping =
+      typeof document !== 'undefined' && document.activeElement?.tagName === 'INPUT';
+    if (
+      hud.state === 'idle' &&
+      pendingUpdateVerRef.current &&
+      !cardModal &&
+      !rulesModalTab &&
+      !leaderboardOpen &&
+      !isTyping
+    ) {
       reloadWithVersionBust(pendingUpdateVerRef.current);
     }
-  }, [hud.state]);
+  }, [hud.state, cardModal, rulesModalTab, leaderboardOpen]);
 
   useEffect(() => {
     engine.setCallbacks({
@@ -271,10 +311,27 @@ export function App() {
     });
   }, [engine, showToast]);
 
+  const demoAutoLaunchedRef = useRef(false);
+  useEffect(() => {
+    if (demoAutoLaunchedRef.current || typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('demo') === '1') {
+      demoAutoLaunchedRef.current = true;
+      engine.startGame({
+        ...config,
+        playMode: 'solo',
+        isDemo: true,
+        seed: config.seed ?? 424242,
+      });
+    }
+  }, [config, engine]);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (nicknameSavedTimerRef.current !== null) {
+        window.clearTimeout(nicknameSavedTimerRef.current);
       }
       engine.dispose();
     };
@@ -299,12 +356,13 @@ export function App() {
         difficultyId: r.difficultyId,
         playMode: 'battle',
         battleSubMode: r.battleSubMode,
+        stopOnTarget: r.stopOnTarget,
         battleRules: {
           maxAttempts: r.maxAttempts,
           scoringMode: r.scoringMode,
           durationMinutes: r.durationMinutes,
-          stopOnTarget: prev.battleRules.stopOnTarget,
-          targetScore: prev.battleRules.targetScore,
+          stopOnTarget: r.stopOnTarget,
+          targetScore: r.targetScore ?? prev.battleRules.targetScore,
         },
         seed: r.seed,
         roomCode: r.roomCode,
@@ -316,11 +374,17 @@ export function App() {
     };
   }, [config.roomCode, dataRefreshKey]);
 
-  // 게임 종료 시 자동으로 Supabase chef_pop 스키마에 기록 저장 + 대결방 스코어보드 갱신
+  // 게임 종료 시 자동으로 Supabase chef_pop 스키마에 기록 저장 + 대결방 스코어보드 갱신 (데모 제외)
   useEffect(() => {
     const summary = hud.endSummary;
     if (hud.state !== 'ended' || !summary) {
       submittedSummaryRef.current = null;
+      return;
+    }
+    if (summary.isDemo) {
+      setSyncStatus('local');
+      setSyncResult(null);
+      setSeedRankings([]);
       return;
     }
     if (submittedSummaryRef.current === summary) return;
@@ -332,20 +396,16 @@ export function App() {
     setSeedRankings([]);
 
     const ctx = activeAttemptRef.current;
+    const activeProfile = playerProfileRef.current;
 
-    void submitGameRecord(playerProfile, summary, ctx).then(async (res) => {
+    void submitGameRecord(activeProfile, summary, ctx).then(async (res) => {
       if (cancelled) return;
       setSyncResult(res);
       setDataRefreshKey((k) => k + 1);
 
       if (res.synced) {
         setSyncStatus('synced');
-        if (ctx.roomCode) {
-          const board = await fetchBattleRoomScoreboard(ctx.roomCode);
-          if (!cancelled && board) {
-            setRoomScoreboard(board);
-          }
-        } else if (summary.playMode === 'battle' || (res.seedTotalPlayers ?? 0) > 1) {
+        if (!ctx.roomCode && (summary.playMode === 'battle' || (res.seedTotalPlayers ?? 0) > 1)) {
           const rows = await fetchSeedRanking(summary.seed, 10);
           if (!cancelled) {
             setSeedRankings(rows);
@@ -361,9 +421,10 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [hud.state, hud.endSummary, playerProfile]);
+  }, [hud.state, hud.endSummary]);
 
   const handleChangeNickname = useCallback((nextName: string) => {
+    nicknameDirtyRef.current = true;
     setNicknameInput(nextName);
     setNicknameError(null);
     setNicknameSaved(false);
@@ -387,11 +448,15 @@ export function App() {
       }
 
       const finalName = saveNicknameLocally(res.nickname || clean);
+      nicknameDirtyRef.current = false;
       setNicknameInput(finalName);
       setPlayerProfile((prev) => ({ ...prev, nickname: finalName }));
       setNicknameSaved(true);
       setDataRefreshKey((k) => k + 1);
-      window.setTimeout(() => setNicknameSaved(false), 2000);
+      if (nicknameSavedTimerRef.current !== null) {
+        window.clearTimeout(nicknameSavedTimerRef.current);
+      }
+      nicknameSavedTimerRef.current = window.setTimeout(() => setNicknameSaved(false), 2000);
       return true;
     },
     [playerProfile],
@@ -496,6 +561,31 @@ export function App() {
     setConfig((prev) => ({ ...prev, team }));
   }, []);
 
+  const handleToggleFunFeature = useCallback(
+    (id: FunFeatureId) => {
+      if (isInvited) return;
+      setConfig((prev) => {
+        const nextFeatures = {
+          ...(prev.funFeatures ?? loadSavedFunFeatures()),
+          [id]: !(prev.funFeatures?.[id] ?? false),
+        };
+        saveFunFeatures(nextFeatures);
+        return { ...prev, funFeatures: nextFeatures };
+      });
+    },
+    [isInvited],
+  );
+
+  const handleSetAllFunFeatures = useCallback(
+    (enabled: boolean) => {
+      if (isInvited) return;
+      const nextFeatures = createAllFunFeatures(enabled);
+      saveFunFeatures(nextFeatures);
+      setConfig((prev) => ({ ...prev, funFeatures: nextFeatures }));
+    },
+    [isInvited],
+  );
+
   const handleLeaveInvitedRoom = useCallback(() => {
     setIsInvited(false);
     setBattleError(null);
@@ -506,6 +596,12 @@ export function App() {
       roomCode: undefined,
       seed: undefined,
       challengeTarget: undefined,
+      stopOnTarget: false,
+      battleRules: {
+        ...prev.battleRules,
+        stopOnTarget: false,
+        targetScore: undefined,
+      },
     }));
     if (typeof window !== 'undefined' && window.location.search) {
       window.history.replaceState({}, '', window.location.pathname);
@@ -517,11 +613,29 @@ export function App() {
       if (baseConfig.playMode !== 'battle') return baseConfig;
       const roomCode = baseConfig.roomCode ?? generateRoomCode();
       const seed = baseConfig.seed ?? Math.floor(100000 + Math.random() * 899999);
-      const nextCfg: GameConfig = { ...baseConfig, roomCode, seed };
-      setConfig(nextCfg);
+      let nextCfg: GameConfig = { ...baseConfig, roomCode, seed };
       if (isSupabaseConfigured) {
-        await createBattleRoom(profile, nextCfg, roomCode, seed);
+        const created = await createBattleRoom(profile, nextCfg, roomCode, seed);
+        if (created) {
+          nextCfg = {
+            ...nextCfg,
+            themeId: created.themeId,
+            difficultyId: created.difficultyId,
+            battleSubMode: created.battleSubMode,
+            roomCode: created.roomCode,
+            seed: created.seed,
+            stopOnTarget: created.stopOnTarget,
+            battleRules: {
+              maxAttempts: created.maxAttempts,
+              scoringMode: created.scoringMode,
+              durationMinutes: created.durationMinutes,
+              stopOnTarget: created.stopOnTarget,
+              targetScore: created.targetScore ?? nextCfg.battleRules.targetScore,
+            },
+          };
+        }
       }
+      setConfig(nextCfg);
       return nextCfg;
     },
     [],
@@ -529,75 +643,96 @@ export function App() {
 
   const launchGameWithFairCheck = useCallback(
     async (targetConfig: GameConfig) => {
-      const clean = saveNicknameLocally(nicknameInput);
-      let activeProfile = playerProfile;
-      if (clean !== playerProfile.nickname) {
-        const ok = await handleCommitNickname(clean);
-        if (!ok) {
-          showToast('🚫 이미 사용 중인 닉네임입니다. 다른 별명을 입력해 주세요.');
-          return;
-        }
-        activeProfile = { ...playerProfile, nickname: clean };
-      }
-
-      setBattleError(null);
-      setCardModal(null);
-
-      if (targetConfig.playMode === 'battle') {
-        const prepared = await ensureBattleRoom(targetConfig, activeProfile);
-        const roomCode = prepared.roomCode!;
-        const isTeam = prepared.battleSubMode === '2v2' || prepared.battleSubMode === '3v3';
-        const attempt = await startBattleAttempt(
-          roomCode,
-          activeProfile,
-          prepared.battleRules,
-          isTeam ? (prepared.team ?? 'red') : undefined,
-        );
-
-        if (!attempt.ok) {
-          const msg = describeRejectReason(attempt.rejectReason);
-          setBattleError(msg);
-          showToast(msg);
-          if (isSupabaseConfigured) {
-            const refreshed = await fetchBattleRoomScoreboard(roomCode);
-            if (refreshed) setRoomScoreboard(refreshed);
+      if (isLaunchingRef.current) return;
+      isLaunchingRef.current = true;
+      try {
+        const clean = sanitizeNickname(nicknameInput);
+        let activeProfile = playerProfile;
+        if (clean !== playerProfile.nickname) {
+          const ok = await handleCommitNickname(clean);
+          if (!ok) {
+            showToast('🚫 이미 사용 중인 닉네임입니다. 다른 별명을 입력해 주세요.');
+            return;
           }
+          activeProfile = { ...playerProfile, nickname: clean };
+        } else {
+          saveNicknameLocally(clean);
+        }
+
+        setBattleError(null);
+        setCardModal(null);
+
+        if (targetConfig.playMode === 'battle') {
+          const prepared = await ensureBattleRoom(targetConfig, activeProfile);
+          const roomCode = prepared.roomCode!;
+          const isTeam = prepared.battleSubMode === '2v2' || prepared.battleSubMode === '3v3';
+          const attempt = await startBattleAttempt(
+            roomCode,
+            activeProfile,
+            prepared.battleRules,
+            isTeam ? (prepared.team ?? 'red') : undefined,
+          );
+
+          if (!attempt.ok) {
+            const msg = describeRejectReason(attempt.rejectReason);
+            setBattleError(msg);
+            showToast(msg);
+            if (isSupabaseConfigured) {
+              const refreshed = await fetchBattleRoomScoreboard(roomCode);
+              if (refreshed) setRoomScoreboard(refreshed);
+            }
+            return;
+          }
+
+          activeAttemptRef.current = {
+            roomCode,
+            attemptId: attempt.attemptId,
+            team: attempt.assignedTeam ?? prepared.team,
+          };
+          if (attempt.maxAttempts > 0) {
+            showToast(`⚔️ ${attempt.attemptNo}/${attempt.maxAttempts}번째 공식 도전 시작!`);
+          }
+
+          // 도전장 목표 점수 또는 대결방 현재 1위 점수를 인게임 목표 점수로 반영
+          const roomTopScore =
+            roomScoreboard && roomScoreboard.players.length > 0
+              ? Math.max(...roomScoreboard.players.map((p) => p.countedScore))
+              : 0;
+          const effectiveTarget =
+            prepared.challengeTarget ??
+            (prepared.battleRules.stopOnTarget ? prepared.battleRules.targetScore : undefined) ??
+            (roomTopScore > 0 ? roomTopScore : undefined);
+
+          if (fullscreenSupported && !userExitedFsRef.current && !isFullscreen()) {
+            void enterFullscreen();
+          }
+          engine.startGame({
+            ...prepared,
+            challengeTarget: effectiveTarget,
+            stopOnTarget: Boolean(prepared.battleRules.stopOnTarget),
+          });
           return;
         }
 
-        activeAttemptRef.current = {
-          roomCode,
-          attemptId: attempt.attemptId,
-          team: attempt.assignedTeam ?? prepared.team,
-        };
-        if (attempt.maxAttempts > 0) {
-          showToast(`⚔️ ${attempt.attemptNo}/${attempt.maxAttempts}번째 공식 도전 시작!`);
+        activeAttemptRef.current = {};
+        if (fullscreenSupported && !userExitedFsRef.current && !isFullscreen()) {
+          void enterFullscreen();
         }
-
-        // 도전장 목표 점수 또는 대결방 현재 1위 점수를 인게임 목표 점수로 반영
-        const roomTopScore =
-          roomScoreboard && roomScoreboard.players.length > 0
-            ? Math.max(...roomScoreboard.players.map((p) => p.countedScore))
-            : 0;
-        const effectiveTarget =
-          prepared.challengeTarget ??
-          (prepared.battleRules.stopOnTarget ? prepared.battleRules.targetScore : undefined) ??
-          (roomTopScore > 0 ? roomTopScore : undefined);
-
-        void enterFullscreen();
-        engine.startGame({
-          ...prepared,
-          challengeTarget: effectiveTarget,
-          stopOnTarget: Boolean(prepared.battleRules.stopOnTarget),
-        });
-        return;
+        engine.startGame(targetConfig);
+      } finally {
+        isLaunchingRef.current = false;
       }
-
-      activeAttemptRef.current = {};
-      void enterFullscreen();
-      engine.startGame(targetConfig);
     },
-    [engine, ensureBattleRoom, handleCommitNickname, nicknameInput, playerProfile, roomScoreboard, showToast],
+    [
+      engine,
+      ensureBattleRoom,
+      fullscreenSupported,
+      handleCommitNickname,
+      nicknameInput,
+      playerProfile,
+      roomScoreboard,
+      showToast,
+    ],
   );
 
   const handleStart = useCallback(() => {
@@ -606,6 +741,30 @@ export function App() {
     }
     void launchGameWithFairCheck(config);
   }, [config, fullscreenSupported, launchGameWithFairCheck]);
+
+  const handleStartDemo = useCallback(() => {
+    setBattleError(null);
+    setCardModal(null);
+    activeAttemptRef.current = {};
+    engine.startGame({
+      ...config,
+      playMode: 'solo',
+      isDemo: true,
+      seed: config.seed ?? Math.floor(100000 + Math.random() * 899999),
+    });
+  }, [config, engine]);
+
+  const handleStartManualFromDemo = useCallback(() => {
+    void launchGameWithFairCheck({ ...config, isDemo: false });
+  }, [config, launchGameWithFairCheck]);
+
+  const handleToggleDemoSpeed = useCallback(() => {
+    engine.setDemoSpeed(hud.demoSpeed === 1 ? 2 : 1);
+  }, [engine, hud.demoSpeed]);
+
+  const handleFuseItems = useCallback(() => {
+    engine.fuseItems();
+  }, [engine]);
 
   useEffect(() => {
     if (hud.state !== 'playing') return;
@@ -653,6 +812,7 @@ export function App() {
 
   const handleExitGame = useCallback(() => {
     setCardModal(null);
+    programmaticFsExitRef.current = true;
     void exitFullscreen();
     engine.returnToLobby();
   }, [engine]);
@@ -661,6 +821,7 @@ export function App() {
     setCardModal(null);
     setRulesModalTab(null);
     setLeaderboardOpen(false);
+    programmaticFsExitRef.current = true;
     void exitFullscreen();
     engine.returnToLobby();
     setAppExited(true);
@@ -672,7 +833,7 @@ export function App() {
   }, [engine]);
 
   const handleOpenInviteCard = useCallback(() => {
-    const clean = saveNicknameLocally(nicknameInput);
+    const clean = sanitizeNickname(nicknameInput);
     const activeProfile =
       clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
     const baseBattle: GameConfig = { ...config, playMode: 'battle' };
@@ -695,41 +856,89 @@ export function App() {
     (kind: KakaoCardKind) => {
       if (!hud.endSummary) return;
       const summary = hud.endSummary;
-      const openModal = (roomCode?: string) => {
+      const openModal = (roomCode?: string, rules = config.battleRules) => {
         setCardAllowSwitch(true);
         setCardModal({
           kind,
           themeId: summary.themeId,
           difficultyId: summary.difficultyId,
-          playMode: kind === 'challenge' ? 'battle' : summary.playMode,
+          playMode: kind !== 'brag' ? 'battle' : summary.playMode,
           battleSubMode: summary.battleSubMode,
-          battleRules: config.battleRules,
+          battleRules: rules,
           roomCode,
           seed: summary.seed,
           score: summary.finalScore,
           bestScore: summary.bestScore,
           stats: summary.stats,
+          chefTitle: summary.chefTitle,
+          funFeatures: summary.funFeatures,
         });
       };
 
       if (kind !== 'brag' && !config.roomCode) {
-        const clean = saveNicknameLocally(nicknameInput);
+        const clean = sanitizeNickname(nicknameInput);
         const activeProfile =
           clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
         void ensureBattleRoom(
-          { ...config, playMode: 'battle', seed: summary.seed },
+          {
+            ...config,
+            themeId: summary.themeId,
+            difficultyId: summary.difficultyId,
+            playMode: 'battle',
+            battleSubMode: summary.battleSubMode,
+            seed: summary.seed,
+          },
           activeProfile,
-        ).then((prepared) => openModal(prepared.roomCode));
+        ).then((prepared) => openModal(prepared.roomCode, prepared.battleRules));
       } else {
-        openModal(config.roomCode);
+        openModal(config.roomCode, config.battleRules);
       }
     },
     [config, ensureBattleRoom, hud.endSummary, nicknameInput, playerProfile],
   );
 
-  const handleSwitchCardKind = useCallback((nextKind: KakaoCardKind) => {
-    setCardModal((prev) => (prev ? { ...prev, kind: nextKind } : null));
-  }, []);
+  const handleSwitchCardKind = useCallback(
+    (nextKind: KakaoCardKind) => {
+      setCardModal((prev) => {
+        if (!prev) return null;
+        if (nextKind !== 'brag' && !prev.roomCode) {
+          const clean = sanitizeNickname(nicknameInput);
+          const activeProfile =
+            clean !== playerProfile.nickname ? { ...playerProfile, nickname: clean } : playerProfile;
+          void ensureBattleRoom(
+            {
+              ...config,
+              themeId: prev.themeId,
+              difficultyId: prev.difficultyId,
+              playMode: 'battle',
+              battleSubMode: prev.battleSubMode,
+              battleRules: prev.battleRules ?? config.battleRules,
+              seed: prev.seed,
+            },
+            activeProfile,
+          ).then((prepared) => {
+            setCardModal((cur) =>
+              cur
+                ? {
+                    ...cur,
+                    kind: nextKind,
+                    playMode: 'battle',
+                    roomCode: prepared.roomCode,
+                    battleRules: prepared.battleRules,
+                  }
+                : null,
+            );
+          });
+        }
+        return {
+          ...prev,
+          kind: nextKind,
+          playMode: nextKind !== 'brag' ? 'battle' : prev.playMode,
+        };
+      });
+    },
+    [config, ensureBattleRoom, nicknameInput, playerProfile],
+  );
 
   const handleUseItem = useCallback(
     (idx: 0 | 1) => {
@@ -770,7 +979,7 @@ export function App() {
 
   return (
     <div className={shellClasses} data-ui-zoom={uiZoom}>
-      {hud.state === 'idle' && (
+      {(hud.state === 'idle' || hud.state === 'ended') && (
         <div className={`banner-toast banner-toast-global${toastVisible ? ' show' : ''}`}>
           {toastText}
         </div>
@@ -829,8 +1038,11 @@ export function App() {
           onChangeDurationMinutes={handleChangeDurationMinutes}
           onChangeStopOnTarget={handleChangeStopOnTarget}
           onChangeTeam={handleChangeTeam}
+          onToggleFunFeature={handleToggleFunFeature}
+          onSetAllFunFeatures={handleSetAllFunFeatures}
           onLeaveInvitedRoom={handleLeaveInvitedRoom}
           onStart={handleStart}
+          onStartDemo={handleStartDemo}
           onOpenInviteCard={handleOpenInviteCard}
           onOpenIntroCard={() => setRulesModalTab('intro')}
           onOpenRulesCard={() => setRulesModalTab(config.playMode === 'battle' ? 'battle' : 'basic')}
@@ -869,13 +1081,39 @@ export function App() {
             playMode={hud.playMode}
             battleSubMode={hud.battleSubMode}
             currentScore={hud.score}
+            timeLeftSec={hud.timeLeftSec}
+            ghostPaceEnabled={Boolean(hud.funFeatures.ghostPace)}
             team={activeAttemptRef.current.team ?? config.team}
             playerId={playerProfile.id}
             roomScoreboard={roomScoreboard}
           />
 
+          {hud.state === 'playing' && hud.isDemo && (
+            <div className="demo-bar">
+              <span className="demo-bar-label">🤖 AI 데모 자동 플레이</span>
+              <div className="demo-bar-actions">
+                <button type="button" className="demo-mini-btn" onClick={handleToggleDemoSpeed}>
+                  {hud.demoSpeed}× 속도
+                </button>
+                <button
+                  type="button"
+                  className="demo-mini-btn primary"
+                  onClick={handleStartManualFromDemo}
+                >
+                  🎮 직접 하기
+                </button>
+                <button type="button" className="demo-mini-btn danger" onClick={handleExitGame}>
+                  ⏹ 종료
+                </button>
+              </div>
+            </div>
+          )}
+
           <GameCanvas
             engine={engine}
+            playMode={hud.playMode}
+            gameState={hud.state}
+            demoSpeed={hud.demoSpeed}
             toastText={toastText}
             toastVisible={toastVisible}
             isPaused={hud.isPaused}
@@ -883,7 +1121,14 @@ export function App() {
             onExitToLobby={handleExitGame}
           />
 
-          <HudBottom gaugePct={hud.gaugePct} items={hud.items} onUseItem={handleUseItem} />
+          <HudBottom
+            gaugePct={hud.gaugePct}
+            items={hud.items}
+            canFuseItems={hud.canFuseItems}
+            activeGimmickBadge={hud.activeGimmickBadge}
+            onUseItem={handleUseItem}
+            onFuseItems={handleFuseItems}
+          />
 
           {hud.state === 'ended' && hud.endSummary && (
             <Suspense fallback={null}>
@@ -895,6 +1140,7 @@ export function App() {
                 roomScoreboard={roomScoreboard}
                 seedRankings={seedRankings}
                 onRestart={handleRestart}
+                onStartManualFromDemo={handleStartManualFromDemo}
                 onExit={handleExitGame}
                 onOpenCard={handleOpenEndCard}
                 onOpenLeaderboard={() => setLeaderboardOpen(true)}

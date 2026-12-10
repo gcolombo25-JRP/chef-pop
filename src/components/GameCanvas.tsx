@@ -1,10 +1,14 @@
 import { memo, useEffect, useRef } from 'react';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../game/constants';
 import type { ChefPopEngine } from '../game/engine';
-import type { Point } from '../game/types';
+import { BATTLE_CANVAS_HEIGHT, clampViewportHeight } from '../game/layout';
+import type { GameState, PlayMode, Point } from '../game/types';
 
 interface GameCanvasProps {
   engine: ChefPopEngine;
+  playMode: PlayMode;
+  gameState: GameState;
+  demoSpeed?: 1 | 2;
   toastText: string;
   toastVisible: boolean;
   isPaused: boolean;
@@ -14,6 +18,9 @@ interface GameCanvasProps {
 
 export const GameCanvas = memo(function GameCanvas({
   engine,
+  playMode,
+  gameState,
+  demoSpeed = 1,
   toastText,
   toastVisible,
   isPaused,
@@ -22,16 +29,32 @@ export const GameCanvas = memo(function GameCanvas({
 }: GameCanvasProps) {
   const wrapRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isBattleRef = useRef(playMode === 'battle');
   const isPausedRef = useRef(isPaused);
+  const gameStateRef = useRef(gameState);
+  const demoSpeedRef = useRef<1 | 2>(demoSpeed);
   const resumeLoopRef = useRef<(() => void) | null>(null);
+  const resyncSizeRef = useRef<(() => void) | null>(null);
 
+  isBattleRef.current = playMode === 'battle';
   isPausedRef.current = isPaused;
+  gameStateRef.current = gameState;
+  demoSpeedRef.current = demoSpeed;
+  isPausedRef.current = isPaused;
+  gameStateRef.current = gameState;
 
   useEffect(() => {
-    if (!isPaused) {
+    resyncSizeRef.current?.();
+  }, [playMode]);
+
+  useEffect(() => {
+    if (gameState === 'playing' && !isPaused) {
       resumeLoopRef.current?.();
+    } else {
+      // 정지/종료/대기 전환 시에도 마지막 정지 프레임을 1회 그려 빈 화면 방지
+      resyncSizeRef.current?.();
     }
-  }, [isPaused]);
+  }, [gameState, isPaused]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -43,18 +66,35 @@ export const GameCanvas = memo(function GameCanvas({
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let logicalH = CANVAS_HEIGHT;
 
+    const renderStaticFrame = () => {
+      try {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        engine.render(ctx);
+      } catch (err) {
+        console.error('[ChefPop] Static render error:', err);
+      }
+    };
+
     const syncSize = () => {
       const rect = wrap.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      // 가로 400 기준 원형 구슬 비율을 100% 유지하면서 상하 여백이 생기지 않도록 높이를 동적 맞춤
-      logicalH = Math.max(520, Math.min(1100, Math.round(CANVAS_WIDTH * (rect.height / rect.width))));
+      // 대결 모드는 기기 화면비와 무관하게 고정 논리 높이(640)로 공정한 데드라인 보장
+      logicalH = isBattleRef.current
+        ? BATTLE_CANVAS_HEIGHT
+        : clampViewportHeight(Math.round(CANVAS_WIDTH * (rect.height / rect.width)));
+
       engine.setViewportHeight(logicalH);
+      const scale = Math.min(rect.width / CANVAS_WIDTH, rect.height / logicalH);
+      canvas.style.width = `${Math.floor(CANVAS_WIDTH * scale)}px`;
+      canvas.style.height = `${Math.floor(logicalH * scale)}px`;
       canvas.width = Math.round(CANVAS_WIDTH * dpr);
       canvas.height = Math.round(logicalH * dpr);
+      renderStaticFrame();
     };
 
+    resyncSizeRef.current = syncSize;
     syncSize();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
     ro?.observe(wrap);
@@ -118,10 +158,17 @@ export const GameCanvas = memo(function GameCanvas({
       engine.cancelAim();
     };
 
+    const onLostPointerCapture = (e: PointerEvent) => {
+      if (activePointerId !== e.pointerId) return;
+      activePointerId = null;
+      engine.cancelAim();
+    };
+
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
     canvas.addEventListener('pointerleave', onPointerLeave);
+    canvas.addEventListener('lostpointercapture', onLostPointerCapture);
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
@@ -130,28 +177,34 @@ export const GameCanvas = memo(function GameCanvas({
     let rafId = 0;
     let lastTime = performance.now();
 
+    const shouldRunLoop = () => gameStateRef.current === 'playing' && !isPausedRef.current;
+
     const frame = (now: number) => {
       rafId = 0;
-      if (isPausedRef.current) return;
+      if (!shouldRunLoop()) return;
 
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
       try {
-        engine.update(dt);
+        const steps = demoSpeedRef.current === 2 ? 2 : 1;
+        for (let i = 0; i < steps; i++) {
+          engine.update(dt);
+          if (gameStateRef.current !== 'playing') break;
+        }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         engine.render(ctx);
       } catch (err) {
         console.error('[ChefPop] Frame loop error:', err);
       }
 
-      if (!isPausedRef.current) {
+      if (shouldRunLoop()) {
         rafId = window.requestAnimationFrame(frame);
       }
     };
 
     const startLoop = () => {
-      if (rafId !== 0 || isPausedRef.current) return;
+      if (rafId !== 0 || !shouldRunLoop()) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(frame);
     };
@@ -161,12 +214,14 @@ export const GameCanvas = memo(function GameCanvas({
 
     return () => {
       resumeLoopRef.current = null;
+      resyncSizeRef.current = null;
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
       }
       ro?.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointerleave', onPointerLeave);
+      canvas.removeEventListener('lostpointercapture', onLostPointerCapture);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);

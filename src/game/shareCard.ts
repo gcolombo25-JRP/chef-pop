@@ -3,7 +3,9 @@ import { BATTLE_SUB_MODES, DIFFICULTIES, THEMES } from './themes';
 import type {
   BattleRules,
   BattleSubMode,
+  ChefTitle,
   DifficultyId,
+  FunFeatures,
   GameStats,
   PlayMode,
   ThemeId,
@@ -23,6 +25,8 @@ export interface KakaoCardData {
   score?: number;
   bestScore?: number;
   stats?: GameStats;
+  chefTitle?: ChefTitle;
+  funFeatures?: FunFeatures;
 }
 
 export function getChefRank(score: number): { badge: string; title: string; color: string } {
@@ -59,6 +63,7 @@ export function getCardMeta(data: KakaoCardData): {
       battleRules: rules,
       roomCode: data.roomCode,
       seed: data.seed,
+      funFeatures: data.funFeatures,
     },
     data.seed,
     data.kind === 'challenge' ? data.score : undefined,
@@ -97,7 +102,7 @@ export function getCardMeta(data: KakaoCardData): {
   }
 
   const pts = (data.score ?? 0).toLocaleString();
-  const rank = getChefRank(data.score ?? 0);
+  const rank = data.chefTitle ?? getChefRank(data.score ?? 0);
   return {
     headerTag: '👑 실력 자랑 카드',
     headline: `${rank.badge} ${rank.title}`,
@@ -106,7 +111,7 @@ export function getCardMeta(data: KakaoCardData): {
     accentFrom: '#00e5ff',
     accentTo: '#b537ff',
     shareText:
-      `${rank.badge} 스냅팝 90 ${rank.title} 등극! (${pts}점 · ${theme.icon} ${theme.label})\n` +
+      `${rank.badge} 스냅팝 90 「${rank.title}」 등극! (${pts}점 · ${theme.icon} ${theme.label})\n` +
       `나랑 같이 90초 요리 한 판! 👇\n${shareUrl}`,
     shareUrl,
   };
@@ -168,7 +173,7 @@ export async function renderKakaoCardBlob(data: KakaoCardData): Promise<Blob | n
       ? theme.vesselIcon
       : data.kind === 'challenge'
         ? '⚔️'
-        : getChefRank(data.score ?? 0).badge,
+        : (data.chefTitle ?? getChefRank(data.score ?? 0)).badge,
     W / 2,
     256,
   );

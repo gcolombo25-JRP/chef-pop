@@ -14,6 +14,7 @@ import {
 } from './constants';
 import { gridToPixel } from './grid';
 import { drawIngredient } from './ingredientsArt';
+import { computeBoardLayout } from './layout';
 import { THEMES } from './themes';
 import type { ColorDef, FallingBall, ItemType, RenderScene, ServingTray, ThemeId } from './types';
 
@@ -928,20 +929,29 @@ function drawServingTray(
 }
 
 const backdropCache = new Map<string, HTMLCanvasElement>();
+const MAX_BACKDROP_CACHE = 6;
 
 function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  const key = `${themeId}:${height}`;
+  const layout = computeBoardLayout(height);
+  const H = layout.canvasHeight;
+  const key = `${themeId}:${H}`;
   const cached = backdropCache.get(key);
   if (cached) return cached;
+  if (backdropCache.size >= MAX_BACKDROP_CACHE) {
+    const oldestKey = backdropCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      backdropCache.delete(oldestKey);
+    }
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_WIDTH;
-  canvas.height = height;
+  canvas.height = H;
   const bctx = canvas.getContext('2d');
   if (!bctx) return null;
 
-  const bgGrad = bctx.createLinearGradient(0, 0, 0, height);
+  const bgGrad = bctx.createLinearGradient(0, 0, 0, H);
   if (themeId === 'banchan') {
     bgGrad.addColorStop(0, '#121629');
     bgGrad.addColorStop(0.55, '#0e1326');
@@ -972,7 +982,7 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
   bctx.fillStyle = topGlow;
   bctx.fillRect(0, 0, CANVAS_WIDTH, 280);
 
-  const botGlow = bctx.createRadialGradient(LAUNCHER_X, height - 46, 12, LAUNCHER_X, height - 46, 200);
+  const botGlow = bctx.createRadialGradient(LAUNCHER_X, layout.launcherY, 12, LAUNCHER_X, layout.launcherY, 200);
   botGlow.addColorStop(
     0,
     themeId === 'banchan'
@@ -983,12 +993,12 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
   );
   botGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   bctx.fillStyle = botGlow;
-  bctx.fillRect(0, height - 240, CANVAS_WIDTH, 240);
+  bctx.fillRect(0, H - 240, CANVAS_WIDTH, 240);
 
   // 테마별 상단 · 하단 주방/매장 배경 + 중앙 워터마크 (어두운 화면에서도 선명히 보이도록 명도·대비 보강)
   bctx.save();
-  const counterTopY = height - 92;
-  const wmY = Math.round(height * 0.62);
+  const counterTopY = layout.deadlineY;
+  const wmY = Math.round(H * 0.62);
 
   if (themeId === 'banchan') {
     // 상단·측면 주방 타일 벽면
@@ -1171,12 +1181,13 @@ function getBoardBackdropSprite(themeId: ThemeId, height: number): HTMLCanvasEle
 }
 
 export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): void {
-  const H = scene.canvasHeight;
-  const launcherY = H - 46;
-  const deadlineY = launcherY - 46;
-  const swapPreviewY = launcherY + 6;
-  const potY = H - 34;
-  const potRimY = potY - 22;
+  const layout = computeBoardLayout(scene.canvasHeight);
+  const H = layout.canvasHeight;
+  const launcherY = layout.launcherY;
+  const deadlineY = layout.deadlineY;
+  const swapPreviewY = layout.swapPreviewY;
+  const potY = layout.potY;
+  const potRimY = layout.potRimY;
 
   ctx.clearRect(0, 0, CANVAS_WIDTH, H);
   ctx.save();
@@ -1268,6 +1279,24 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
             }
           : undefined,
       );
+
+      if (cell.special === 'hourglass') {
+        const hx = x - BUBBLE_RADIUS * 0.56;
+        const hy = y - BUBBLE_RADIUS * 0.56;
+        ctx.save();
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#63e6be';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⏱', hx, hy + 0.5);
+        ctx.restore();
+      }
 
       if (hasRecipeNeed && scene.recipeNeededColors.has(cell.color)) {
         const pulse = 0.5 + 0.5 * Math.sin(scene.elapsedTime * 5.2 + r * 0.7 + c * 0.5);
@@ -1361,15 +1390,35 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
       scene.recipeNeededColors.has(scene.currentBall.color),
   );
   if (scene.currentBall && !scene.projectile) {
+    const ballVisualItem =
+      scene.currentBall.fusionType === 'cross_beam' || scene.currentBall.fusionType === 'recipe_laser'
+        ? 'laser'
+        : scene.currentBall.fusionType === 'recipe_bomb'
+          ? 'bomb'
+          : scene.currentBall.itemType;
     drawVinylBubble(
       ctx,
       scene.themeId,
       LAUNCHER_X,
       launcherY,
       scene.currentBall.color,
-      scene.currentBall.itemType,
+      ballVisualItem,
       1.04,
     );
+    if (scene.currentBall.fusionType || scene.sugarCoatedActive || scene.shakerSplashActive) {
+      ctx.save();
+      const auraColor = scene.currentBall.fusionType
+        ? 'rgba(229, 153, 247, 0.95)'
+        : scene.sugarCoatedActive
+          ? 'rgba(255, 133, 192, 0.92)'
+          : 'rgba(92, 236, 255, 0.92)';
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(LAUNCHER_X, launcherY, BUBBLE_RADIUS * 1.18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (currentNeedsRecipe) {
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 212, 59, 0.92)';
@@ -1502,7 +1551,40 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     (ITEM_SLOT_0_X + ITEM_SLOT_1_X) / 2,
     swapPreviewY + 29,
   );
+
+  if (scene.canFuseItems) {
+    const fx = layout.fusionSlotX;
+    const fy = layout.fusionSlotY;
+    const pulse = 0.5 + 0.5 * Math.sin(scene.elapsedTime * 7);
+    ctx.fillStyle = 'rgba(72, 18, 108, 0.92)';
+    ctx.strokeStyle = `rgba(229, 153, 247, ${0.7 + pulse * 0.3})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(fx - 34, fy - 12, 68, 24, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f3d9fa';
+    ctx.font = '900 12px sans-serif';
+    ctx.fillText('🧪 합체!', fx, fy + 0.5);
+  }
   ctx.restore();
+
+  if (scene.isLastOrder) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 46, 147, ${0.45 + 0.35 * Math.sin(scene.elapsedTime * 8)})`;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, CANVAS_WIDTH - 4, H - 4);
+    ctx.fillStyle = 'rgba(255, 46, 147, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(CANVAS_WIDTH / 2 - 74, Math.max(6, scene.ceilingY + 6), 148, 20, 10);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🔔 LAST ORDER ×1.5', CANVAS_WIDTH / 2, Math.max(16, scene.ceilingY + 16));
+    ctx.restore();
+  }
 
   if (scene.projectile) {
     const p = scene.projectile;
@@ -1534,13 +1616,20 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
     ctx.stroke();
     ctx.restore();
 
+    const projVisualItem =
+      p.fusionType === 'cross_beam' || p.fusionType === 'recipe_laser'
+        ? 'laser'
+        : p.fusionType === 'recipe_bomb'
+          ? 'bomb'
+          : p.itemType;
+
     drawVinylBubble(
       ctx,
       scene.themeId,
       p.x,
       p.y,
       p.color,
-      p.itemType,
+      projVisualItem,
     );
   }
 
@@ -1591,7 +1680,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, scene: RenderScene): voi
   ctx.globalAlpha = 1;
 
   for (const p of scene.popups) {
-    const popScale = p.life > 0.8 ? 1 + ((p.life - 0.8) / 0.2) * 0.32 : 1;
+    const popScale = p.life > 0.8 ? Math.min(1.35, 1 + ((p.life - 0.8) / 0.2) * 0.32) : 1;
     ctx.save();
     ctx.globalAlpha = Math.max(0, p.life);
     ctx.translate(p.x, p.y);

@@ -29,20 +29,68 @@ const CHEF_POP_SCHEMA = 'chef_pop';
 
 let cachedClient: SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null = null;
 let clientPromise: Promise<SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null> | null = null;
+let authResolvedUid: string | null = null;
+let authInitPromise: Promise<string | null> | null = null;
+
+async function ensureAuthSession(
+  client: SupabaseClient<any, typeof CHEF_POP_SCHEMA>,
+): Promise<string | null> {
+  if (authResolvedUid) return authResolvedUid;
+  if (!authInitPromise) {
+    authInitPromise = (async () => {
+      try {
+        const { data } = await client.auth.getSession();
+        if (data.session?.user?.id) {
+          authResolvedUid = data.session.user.id;
+        } else {
+          const anonRes = await client.auth.signInAnonymously();
+          if (anonRes.data?.user?.id) {
+            authResolvedUid = anonRes.data.user.id;
+          }
+        }
+        if (authResolvedUid && typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem(PLAYER_ID_KEY, authResolvedUid);
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return authResolvedUid;
+      } catch {
+        // 프로젝트에서 Anonymous Sign-Ins가 아직 비활성화된 경우 기존 로컬 UUID 폴백 유지
+        return null;
+      }
+    })();
+  }
+  return authInitPromise;
+}
 
 async function getClient(): Promise<SupabaseClient<any, typeof CHEF_POP_SCHEMA> | null> {
   if (!isSupabaseConfigured) return null;
   if (cachedClient) return cachedClient;
   if (!clientPromise) {
-    clientPromise = import('@supabase/supabase-js').then(({ createClient }) => {
-      cachedClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        db: { schema: CHEF_POP_SCHEMA },
-        auth: { persistSession: false, autoRefreshToken: false },
+    clientPromise = import('@supabase/supabase-js')
+      .then(async ({ createClient }) => {
+        const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          db: { schema: CHEF_POP_SCHEMA },
+          auth: { persistSession: true, autoRefreshToken: true },
+        });
+        await ensureAuthSession(client);
+        cachedClient = client;
+        return cachedClient;
+      })
+      .catch(() => {
+        clientPromise = null;
+        return null;
       });
-      return cachedClient;
-    });
   }
   return clientPromise;
+}
+
+export async function syncAuthPlayerId(): Promise<string | null> {
+  const client = await getClient();
+  if (!client) return null;
+  return ensureAuthSession(client);
 }
 
 export interface PlayerProfile {
@@ -88,6 +136,8 @@ export interface BattleRoomInfo {
   hostNickname: string;
   status: 'open' | 'closed';
   isExpired: boolean;
+  stopOnTarget: boolean;
+  targetScore: number | null;
   startsAt: string;
   expiresAt: string;
   detailsPrunedAt: string | null;
@@ -107,6 +157,7 @@ export interface BattleRoomPlayerEntry {
   recipesCompleted: number;
   maxCombo: number;
   lastSubmittedAt: string | null;
+  scoreSplits?: number[];
 }
 
 export interface BattleTeamSummary {
@@ -165,6 +216,8 @@ export function describeRejectReason(reason: string | null | undefined): string 
       return '🚫 이 대결방의 허용 도전 횟수를 모두 사용했습니다.';
     case 'TEAM_FULL':
       return '⚔️ 선택한 팀의 정원이 가득 찼습니다. 반대 팀을 선택해 주세요.';
+    case 'INVALID_ATTEMPT':
+      return '⚠️ 유효한 도전 시작 기록이 확인되지 않아 대결방 점수에 반영되지 않았습니다.';
     case 'ROOM_NOT_FOUND':
       return '⚠️ 대결방 정보를 찾을 수 없습니다.';
     default:
@@ -198,7 +251,7 @@ export function sanitizeNickname(raw: string): string {
 export function getOrCreatePlayerProfile(): PlayerProfile {
   try {
     let id = window.localStorage.getItem(PLAYER_ID_KEY);
-    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+    if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       id = generateUuidV4();
       window.localStorage.setItem(PLAYER_ID_KEY, id);
     }
@@ -329,13 +382,12 @@ export async function fetchPlayerNickname(playerId: string): Promise<string | nu
   const client = await getClient();
   if (!client) return null;
   try {
-    const { data, error } = await client
-      .from('players')
-      .select('nickname')
-      .eq('id', playerId)
-      .maybeSingle();
-    if (error || !data?.nickname) return null;
-    return sanitizeNickname(String(data.nickname));
+    const { data, error } = await client.rpc('get_player_profile', {
+      p_player_id: playerId,
+    });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error || !row?.nickname) return null;
+    return sanitizeNickname(String(row.nickname));
   } catch {
     return null;
   }
@@ -403,6 +455,13 @@ export async function createBattleRoom(
       p_duration_minutes: config.battleRules.durationMinutes,
       p_host_player_id: profile.id,
       p_host_nickname: sanitizeNickname(profile.nickname),
+      p_stop_on_target: Boolean(config.battleRules.stopOnTarget),
+      p_target_score:
+        config.battleRules.stopOnTarget &&
+        config.battleRules.targetScore &&
+        config.battleRules.targetScore > 0
+          ? config.battleRules.targetScore
+          : null,
     });
     if (error || !data) return null;
     const row = Array.isArray(data) ? data[0] : data;
@@ -420,6 +479,8 @@ export async function createBattleRoom(
       hostNickname: String(row.host_nickname ?? '방장'),
       status: row.status === 'closed' ? 'closed' : 'open',
       isExpired: row.status === 'closed' || new Date(expiresAt).getTime() <= Date.now(),
+      stopOnTarget: Boolean(row.stop_on_target),
+      targetScore: row.target_score != null ? Number(row.target_score) : null,
       startsAt: String(row.starts_at),
       expiresAt,
       detailsPrunedAt: row.details_pruned_at ? String(row.details_pruned_at) : null,
@@ -577,6 +638,8 @@ export async function submitGameRecord(
       p_room_code: battleContext?.roomCode ?? null,
       p_attempt_id: battleContext?.attemptId ?? null,
       p_team: battleContext?.team ?? null,
+      p_end_reason_code: summary.endReasonCode,
+      p_score_splits: [...summary.scoreSplits],
     });
 
     if (error) {
@@ -693,14 +756,10 @@ export async function fetchPlayerRecentRecords(
   if (!client) return local;
 
   try {
-    const { data, error } = await client
-      .from('game_records')
-      .select(
-        'id, theme_id, difficulty_id, play_mode, battle_sub_mode, room_code, seed, score, recipes_completed, max_combo, played_seconds, end_reason, created_at',
-      )
-      .eq('player_id', playerId)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+    const { data, error } = await client.rpc('get_player_history', {
+      p_player_id: playerId,
+      p_limit: limit,
+    });
 
     if (error || !Array.isArray(data)) return local;
 
@@ -732,17 +791,13 @@ export async function fetchDifficultyAverageScore(
   if (!client) return null;
 
   try {
-    const { data, error } = await client
-      .from('game_records')
-      .select('score')
-      .eq('theme_id', themeId)
-      .eq('difficulty_id', difficultyId)
-      .order('created_at', { ascending: false })
-      .limit(100);
-
-    if (error || !Array.isArray(data) || data.length < 5) return null;
-    const sum = data.reduce((acc, row) => acc + Number(row.score ?? 0), 0);
-    return Math.round(sum / data.length);
+    const { data, error } = await client.rpc('get_difficulty_avg_score', {
+      p_theme_id: themeId,
+      p_difficulty_id: difficultyId,
+    });
+    if (error || data == null) return null;
+    const avg = Number(data);
+    return Number.isFinite(avg) && avg > 0 ? Math.round(avg) : null;
   } catch {
     return null;
   }
@@ -757,11 +812,10 @@ export async function fetchPlayerRecipeCollection(
   if (!client) return local;
 
   try {
-    const { data, error } = await client
-      .from('recipe_collection')
-      .select('recipe_id, completed_count')
-      .eq('player_id', playerId)
-      .eq('theme_id', themeId);
+    const { data, error } = await client.rpc('get_player_recipe_collection', {
+      p_player_id: playerId,
+      p_theme_id: themeId,
+    });
 
     if (error || !Array.isArray(data)) return local;
 
@@ -861,6 +915,13 @@ function toKstDateKey(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+function classifyEndReason(reason: string): 'deadline' | 'time' | 'other' {
+  const r = reason.trim();
+  if (r.includes('데드라인') || r === 'deadline') return 'deadline';
+  if (r.includes('시간') || r.toUpperCase().includes('TIME UP') || r === 'time_up') return 'time';
+  return 'other';
+}
+
 export async function fetchAdminGameStats(
   gameKind: StatsGameKind,
   period: StatsPeriod,
@@ -918,11 +979,9 @@ export async function fetchAdminGameStats(
           : 0,
       soloGames: localRows.filter((r) => r.playMode === 'solo').length,
       battleGames: localRows.filter((r) => r.playMode === 'battle').length,
-      deadlineEnds: localRows.filter((r) => r.endReason.includes('데드라인')).length,
-      timeEnds: localRows.filter((r) => r.endReason.includes('시간')).length,
-      otherEnds: localRows.filter(
-        (r) => !r.endReason.includes('데드라인') && !r.endReason.includes('시간'),
-      ).length,
+      deadlineEnds: localRows.filter((r) => classifyEndReason(r.endReason) === 'deadline').length,
+      timeEnds: localRows.filter((r) => classifyEndReason(r.endReason) === 'time').length,
+      otherEnds: localRows.filter((r) => classifyEndReason(r.endReason) === 'other').length,
       battleStartedAttempts: 0,
       battleAbandonedAttempts: 0,
       daily: [],
@@ -965,6 +1024,48 @@ export async function fetchAdminGameStats(
       .limit(300);
 
     const [recRes, attRes, plyRes] = await Promise.all([recQuery, attQuery, playersQuery]);
+    if (recRes.error || attRes.error || plyRes.error) {
+      const localRows = loadLocalHistory().filter((r) => !sinceIso || r.createdAt >= sinceIso);
+      const profile = getOrCreatePlayerProfile();
+      const totalLocal = localRows.length;
+      const avgLocalScore =
+        totalLocal > 0 ? Math.round(localRows.reduce((s, r) => s + r.score, 0) / totalLocal) : 0;
+      const maxLocalScore = localRows.reduce((m, r) => Math.max(m, r.score), 0);
+      return {
+        gameKind,
+        supported: true,
+        notice: '보안 정책(RLS)으로 전체 통계 직접 조회가 제한되어 현재 브라우저 기록만 표시됩니다.',
+        totalGames: totalLocal,
+        uniqueUsers: totalLocal > 0 ? 1 : 0,
+        avgScore: avgLocalScore,
+        maxScore: maxLocalScore,
+        avgSeconds:
+          totalLocal > 0
+            ? Math.round(localRows.reduce((s, r) => s + r.playedSeconds, 0) / totalLocal)
+            : 0,
+        soloGames: localRows.filter((r) => r.playMode === 'solo').length,
+        battleGames: localRows.filter((r) => r.playMode === 'battle').length,
+        deadlineEnds: localRows.filter((r) => classifyEndReason(r.endReason) === 'deadline').length,
+        timeEnds: localRows.filter((r) => classifyEndReason(r.endReason) === 'time').length,
+        otherEnds: localRows.filter((r) => classifyEndReason(r.endReason) === 'other').length,
+        battleStartedAttempts: 0,
+        battleAbandonedAttempts: 0,
+        daily: [],
+        byThemeDiff: [],
+        players: [
+          {
+            playerId: profile.id,
+            nickname: profile.nickname,
+            bestScore: maxLocalScore,
+            totalGames: totalLocal,
+            totalRecipes: localRows.reduce((s, r) => s + r.recipesCompleted, 0),
+            lastPlayedAt: localRows[0]?.createdAt ?? '',
+            createdAt: localRows[localRows.length - 1]?.createdAt ?? '',
+          },
+        ],
+      };
+    }
+
     const records = Array.isArray(recRes.data) ? recRes.data : [];
     const attempts = Array.isArray(attRes.data) ? attRes.data : [];
     const playerRows = Array.isArray(plyRes.data) ? plyRes.data : [];
@@ -1014,8 +1115,9 @@ export async function fetchAdminGameStats(
       if (mode === 'battle') battleGames++;
       else soloGames++;
 
-      if (reason.includes('데드라인')) deadlineEnds++;
-      else if (reason.includes('시간')) timeEnds++;
+      const reasonKind = classifyEndReason(reason);
+      if (reasonKind === 'deadline') deadlineEnds++;
+      else if (reasonKind === 'time') timeEnds++;
       else otherEnds++;
 
       const dk = toKstDateKey(createdAt);
@@ -1045,7 +1147,7 @@ export async function fetchAdminGameStats(
       }
       tdBucket.scores.push(score);
       tdBucket.sumSec += sec;
-      if (reason.includes('데드라인')) tdBucket.deadlines++;
+      if (reasonKind === 'deadline') tdBucket.deadlines++;
       tdBucket.sumRecipes += recCount;
     }
 

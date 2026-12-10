@@ -21,6 +21,7 @@ interface EndOverlayProps {
   roomScoreboard: BattleRoomScoreboard | null;
   seedRankings: readonly LeaderboardEntry[];
   onRestart: () => void;
+  onStartManualFromDemo?: () => void;
   onExit: () => void;
   onOpenCard: (kind: KakaoCardKind) => void;
   onOpenLeaderboard: () => void;
@@ -34,6 +35,7 @@ export function EndOverlay({
   roomScoreboard,
   seedRankings,
   onRestart,
+  onStartManualFromDemo,
   onExit,
   onOpenCard,
   onOpenLeaderboard,
@@ -55,7 +57,8 @@ export function EndOverlay({
             maxAttempts: roomScoreboard.room.maxAttempts,
             scoringMode: roomScoreboard.room.scoringMode,
             durationMinutes: roomScoreboard.room.durationMinutes,
-            stopOnTarget: false,
+            stopOnTarget: roomScoreboard.room.stopOnTarget,
+            targetScore: roomScoreboard.room.targetScore ?? undefined,
           }
         : undefined,
       roomCode: roomScoreboard?.room.roomCode,
@@ -63,11 +66,15 @@ export function EndOverlay({
       score: summary.finalScore,
       bestScore: summary.bestScore,
       stats: summary.stats,
+      chefTitle: summary.chefTitle,
+      funFeatures: summary.funFeatures,
     });
     if (res === 'shared-image' || res === 'shared-text') {
       setQuickShareMsg('💛 채팅방 공유를 열었어요!');
     } else if (res === 'copied') {
       setQuickShareMsg('📋 도전 문구와 링크를 복사했어요! 채팅방에 붙여넣기 하세요.');
+    } else {
+      setQuickShareMsg('⚠️ 브라우저에서 공유/복사를 지원하지 않아 카드 이미지 저장을 이용해 주세요.');
     }
   };
 
@@ -108,6 +115,9 @@ export function EndOverlay({
   ];
 
   const renderSyncBadge = () => {
+    if (summary.isDemo) {
+      return <div className="sync-badge local">🤖 데모 자동 플레이 결과 (랭킹·기록 미반영)</div>;
+    }
     if (syncStatus === 'saving') {
       return <div className="sync-badge saving">☁️ 기록 저장 및 순위 집계 중...</div>;
     }
@@ -164,6 +174,13 @@ export function EndOverlay({
               ? '🎉 NEW BEST! 최고 기록 경신!'
               : `🏆 최고 기록: ${summary.bestScore.toLocaleString()}점`}
           </div>
+          <div className="chef-title-banner" style={{ borderColor: summary.chefTitle.color }}>
+            <span className="chef-title-badge">{summary.chefTitle.badge}</span>
+            <div className="chef-title-text">
+              <strong style={{ color: summary.chefTitle.color }}>{summary.chefTitle.title}</strong>
+              <span>{summary.chefTitle.subtitle}</span>
+            </div>
+          </div>
           {renderSyncBadge()}
         </div>
 
@@ -198,6 +215,21 @@ export function EndOverlay({
               {summary.stats.dropped}개)
             </span>
           </div>
+          {(summary.stats.bankShots > 0 ||
+            summary.stats.vipCompleted > 0 ||
+            summary.stats.fusionsUsed > 0 ||
+            summary.stats.hourglassDrops > 0 ||
+            summary.stats.perfectOrders > 0 ||
+            summary.stats.clutchSaves > 0) && (
+            <div className="end-fun-tags">
+              {summary.stats.bankShots > 0 && <span>🎱 뱅크샷 {summary.stats.bankShots}</span>}
+              {summary.stats.perfectOrders > 0 && <span>✨ 황금순서 {summary.stats.perfectOrders}</span>}
+              {summary.stats.vipCompleted > 0 && <span>👑 VIP {summary.stats.vipCompleted}</span>}
+              {summary.stats.fusionsUsed > 0 && <span>🧪 합체 {summary.stats.fusionsUsed}</span>}
+              {summary.stats.hourglassDrops > 0 && <span>⏱️ 모래시계 {summary.stats.hourglassDrops}</span>}
+              {summary.stats.clutchSaves > 0 && <span>🛡️ 기사회생 {summary.stats.clutchSaves}</span>}
+            </div>
+          )}
           <div className="end-breakdown-list">
             {breakdownRows.map((row) => (
               <div key={row.label} className="end-breakdown-row">
@@ -251,20 +283,30 @@ export function EndOverlay({
         <div className="end-actions">
           {/* [다시 도전하기] 옆에 [종 료] 버튼 배치 */}
           <div className="cta-row dual">
-            <button
-              type="button"
-              className="btn-primary btn-cta-main"
-              disabled={!canRetry}
-              onClick={onRestart}
-            >
-              {isRoomClosed
-                ? '🔒 대결 마감됨'
-                : isAttemptsExhausted
-                  ? '🚫 남은 횟수 0회 (완료)'
-                  : remainingAttempts !== null
-                    ? `🔥 다시 도전 (남은 ${remainingAttempts}회)`
-                    : '🔥 다시 도전하기'}
-            </button>
+            {summary.isDemo && onStartManualFromDemo ? (
+              <button
+                type="button"
+                className="btn-primary btn-cta-main"
+                onClick={onStartManualFromDemo}
+              >
+                🎮 직접 플레이하기
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn-primary btn-cta-main"
+                disabled={!canRetry}
+                onClick={onRestart}
+              >
+                {isRoomClosed
+                  ? '🔒 대결 마감됨'
+                  : isAttemptsExhausted
+                    ? '🚫 남은 횟수 0회 (완료)'
+                    : remainingAttempts !== null
+                      ? `🔥 다시 도전 (남은 ${remainingAttempts}회)`
+                      : '🔥 다시 도전하기'}
+              </button>
+            )}
             <button type="button" className="btn-exit" onClick={onExit}>
               🏠 대기 화면
             </button>
